@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DARRELL THE BOT Dashboard</title>
+    <link rel="stylesheet" href="./dashboard.css">
+</head>
+<body>
+    <header>
+        <div>
+            <p class="eyebrow">DARRELL THE BOT</p>
+            <h1>Live Signal Dashboard</h1>
+            <p class="subtitle">Historical analysis, current M15 signals, and paper-trade performance.</p>
+        </div>
+        <div class="header-actions">
+            <div class="status">
+                <span class="status-dot"></span>
+                <span id="status-text">Connecting...</span>
+            </div>
+            <div class="notification-controls">
+                <button id="notification-button" type="button">Enable entry alerts</button>
+                <span id="notification-status">Notifications off</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section>
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">CURRENT MARKET</p>
+                    <h2>V9 Signals</h2>
+                </div>
+                <button id="refresh-button" type="button">Refresh now</button>
+            </div>
+            <div id="signal-grid" class="signal-grid">
+                <div class="card loading">Loading live signals...</div>
+            </div>
+        </section>
+
+        <section class="dashboard-grid">
+            <div class="card chart-card">
+                <div class="section-heading compact">
+                    <div>
+                        <p class="eyebrow">CHART VIEW</p>
+                        <h2 id="chart-title">XAUUSD M15</h2>
+                    </div>
+                    <select id="chart-symbol" aria-label="Chart symbol">
+                        <option>XAUUSD</option>
+                        <option>USDJPY</option>
+                        <option>EURUSD</option>
+                        <option>GBPUSD</option>
+                        <option>Boom 100 Index</option>
+                        <option>Crash 100 Index</option>
+                    </select>
+                </div>
+                <canvas id="price-chart" width="900" height="360"></canvas>
+                <div class="legend">
+                    <span><i class="close-line"></i> Close</span>
+                    <span><i class="ema20-line"></i> EMA 20</span>
+                    <span><i class="ema50-line"></i> EMA 50</span>
+                </div>
+            </div>
+
+            <div class="card analysis-card">
+                <p class="eyebrow">CHART ANALYSIS</p>
+                <h2 id="analysis-heading">Loading...</h2>
+                <p id="analysis-text">Waiting for live market data.</p>
+                <dl id="analysis-values"></dl>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">PERFORMANCE</p>
+                    <h2>Win and Loss Rates</h2>
+                </div>
+            </div>
+            <div id="metrics-grid" class="metrics-grid">
+                <div class="card loading">Loading performance...</div>
+            </div>
+        </section>
+
+        <p class="notice">
+            Educational dashboard only. Signals are historical-model outputs and not financial advice.
+            BUY/SELL signals below 80% historical accuracy are marked LOW CONFIDENCE.
+            Historical accuracy is not a guarantee.
+            This website does not place live orders.
+        </p>
+    </main>
+
+    <div id="notification-toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="./dashboard.js"></script>
+</body>
+</html>
