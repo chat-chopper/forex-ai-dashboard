@@ -1,0 +1,379 @@
+:root {
+    color-scheme: dark;
+    --bg: #070b14;
+    --panel: #101827;
+    --panel-light: #162033;
+    --text: #edf2f7;
+    --muted: #97a6ba;
+    --accent: #32d5a4;
+    --buy: #32d5a4;
+    --sell: #ff6577;
+    --wait: #f7c84b;
+    --border: #26344a;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background:
+        radial-gradient(circle at 80% 0%, #183d4d 0%, transparent 35%),
+        var(--bg);
+    color: var(--text);
+    font-family: Inter, Segoe UI, Arial, sans-serif;
+}
+
+header,
+main {
+    max-width: 1180px;
+    margin: auto;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    padding: 42px 24px 28px;
+}
+
+.header-actions,
+.notification-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.notification-controls {
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+#notification-status {
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+main {
+    padding: 0 24px 42px;
+}
+
+h1,
+h2,
+p {
+    margin-top: 0;
+}
+
+h1 {
+    margin-bottom: 8px;
+    font-size: clamp(2rem, 5vw, 4rem);
+}
+
+h2 {
+    margin-bottom: 0;
+    font-size: 1.35rem;
+}
+
+.eyebrow {
+    margin-bottom: 7px;
+    color: var(--accent);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+}
+
+.subtitle,
+.notice {
+    color: var(--muted);
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: rgba(16, 24, 39, 0.8);
+}
+
+.status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--wait);
+}
+
+.status-dot.online {
+    background: var(--buy);
+    box-shadow: 0 0 14px var(--buy);
+}
+
+section {
+    margin-top: 34px;
+}
+
+.section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 18px;
+    margin-bottom: 16px;
+}
+
+.section-heading.compact {
+    align-items: center;
+}
+
+button,
+select {
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--panel-light);
+    color: var(--text);
+    padding: 10px 13px;
+}
+
+button {
+    cursor: pointer;
+}
+
+.signal-grid,
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    gap: 16px;
+}
+
+.card {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: linear-gradient(145deg, rgba(22, 32, 51, 0.96), rgba(16, 24, 39, 0.96));
+    padding: 20px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+}
+
+.card h3 {
+    margin: 0 0 13px;
+}
+
+.signal {
+    display: inline-flex;
+    border-radius: 999px;
+    padding: 7px 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+}
+
+.signal.buy {
+    background: rgba(50, 213, 164, 0.14);
+    color: var(--buy);
+}
+
+.signal.sell {
+    background: rgba(255, 101, 119, 0.14);
+    color: var(--sell);
+}
+
+.signal.wait {
+    background: rgba(247, 200, 75, 0.14);
+    color: var(--wait);
+}
+
+.price {
+    margin: 16px 0 12px;
+    font-size: 1.65rem;
+    font-weight: 700;
+}
+
+.details,
+dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px 14px;
+    margin: 14px 0 0;
+}
+
+.details span:nth-child(odd),
+dt {
+    color: var(--muted);
+}
+
+.details span:nth-child(even),
+dd {
+    margin: 0;
+    text-align: right;
+}
+
+.analysis-card p {
+    color: var(--muted);
+    line-height: 1.55;
+}
+
+.chart-card canvas {
+    width: 100%;
+    height: 360px;
+    border-radius: 10px;
+    background: #09111f;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 13px;
+    color: var(--muted);
+    font-size: 0.84rem;
+}
+
+.legend i {
+    display: inline-block;
+    width: 20px;
+    height: 3px;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+.close-line {
+    background: #edf2f7;
+}
+
+.ema20-line {
+    background: #32d5a4;
+}
+
+.ema50-line {
+    background: #f7c84b;
+}
+
+.metric {
+    font-size: 2.2rem;
+    font-weight: 800;
+}
+
+.metric.win {
+    color: var(--buy);
+}
+
+.metric.loss {
+    color: var(--sell);
+}
+
+.notice {
+    margin-top: 32px;
+    text-align: center;
+}
+
+.error {
+    color: var(--sell);
+}
+
+.loading {
+    color: var(--muted);
+}
+
+.toast {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 10;
+    max-width: 360px;
+    padding: 14px 18px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel-light);
+    color: var(--text);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(16px);
+    transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.toast.buy {
+    border-color: var(--buy);
+}
+
+.toast.sell {
+    border-color: var(--sell);
+}
+
+@media (max-width: 850px), (pointer: coarse), (orientation: portrait) {
+    header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .header-actions {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .notification-controls {
+        align-items: flex-start;
+    }
+
+    .signal-grid,
+    .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .signal-grid .card,
+    .metrics-grid .card {
+        min-width: 0;
+        padding: 14px;
+    }
+
+    .signal-grid .details {
+        gap: 6px 8px;
+        font-size: 0.78rem;
+    }
+
+    .signal-grid .details span {
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 380px) {
+    main {
+        padding-right: 12px;
+        padding-left: 12px;
+    }
+
+    .signal-grid,
+    .metrics-grid {
+        gap: 8px;
+    }
+
+    .signal-grid .card,
+    .metrics-grid .card {
+        padding: 10px;
+    }
+
+    .signal-grid .details {
+        font-size: 0.68rem;
+    }
+}
