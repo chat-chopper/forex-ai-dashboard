@@ -145,7 +145,7 @@ function notifyEntries(signals) {
             "Notification" in window &&
             Notification.permission === "granted"
         ) {
-            new Notification("DARRELL THE BOT — Entry found", {
+            new Notification("CHAT CHOPPER — Entry found", {
                 body: message,
                 tag: `${item.symbol}-${entryKey}`,
             });

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mukokidarrell06-ship-it.github.io/forex-ai-dashboard/sitemap.xml
+Sitemap: https://chat-chopper.github.io/forex-ai-dashboard/sitemap.xml
