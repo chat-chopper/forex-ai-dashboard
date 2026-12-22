@@ -334,4 +334,46 @@ dd {
     .notification-controls {
         align-items: flex-start;
     }
+
+    .signal-grid,
+    .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .signal-grid .card,
+    .metrics-grid .card {
+        min-width: 0;
+        padding: 14px;
+    }
+
+    .signal-grid .details {
+        gap: 6px 8px;
+        font-size: 0.78rem;
+    }
+
+    .signal-grid .details span {
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 380px) {
+    main {
+        padding-right: 12px;
+        padding-left: 12px;
+    }
+
+    .signal-grid,
+    .metrics-grid {
+        gap: 8px;
+    }
+
+    .signal-grid .card,
+    .metrics-grid .card {
+        padding: 10px;
+    }
+
+    .signal-grid .details {
+        font-size: 0.68rem;
+    }
 }
