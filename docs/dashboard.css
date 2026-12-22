@@ -316,7 +316,7 @@ dd {
     border-color: var(--sell);
 }
 
-@media (max-width: 850px), (pointer: coarse) {
+@media (max-width: 850px), (pointer: coarse), (orientation: portrait) {
     header {
         align-items: flex-start;
         flex-direction: column;
