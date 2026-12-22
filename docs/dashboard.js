@@ -12,7 +12,7 @@ const analysisHeading = document.querySelector("#analysis-heading");
 const analysisText = document.querySelector("#analysis-text");
 const analysisValues = document.querySelector("#analysis-values");
 
-const API_BASE = "https://existing-condos-affect-numerous.trycloudflare.com";
+const API_BASE = "https://storage-cir-lid-baltimore.trycloudflare.com";
 
 let selectedSymbol = "XAUUSD";
 let toastTimer = null;
