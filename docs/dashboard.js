@@ -434,3 +434,4 @@ signalGrid.addEventListener("click", (event) => {
 updateNotificationStatus();
 loadOverview();
 setInterval(loadOverview, 60000);
+setInterval(() => loadChart(selectedSymbol), 5000);
