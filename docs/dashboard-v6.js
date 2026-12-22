@@ -274,7 +274,8 @@ function drawChart(chart) {
     const height = rect.height;
     const padding = 34;
     const values = chart.flatMap((point) => [
-        point.close,
+        point.high,
+        point.low,
         point.ema20,
         point.ema50,
     ]);
@@ -294,13 +295,42 @@ function drawChart(chart) {
         context.stroke();
     }
 
+    const candleSpacing = (width - padding * 2) / chart.length;
+    const candleWidth = Math.min(10, candleSpacing * 0.62);
+
+    chart.forEach((point, index) => {
+        const x = padding + candleSpacing * (index + 0.5);
+        const openY = padding + (height - padding * 2) * (max - point.open) / range;
+        const highY = padding + (height - padding * 2) * (max - point.high) / range;
+        const lowY = padding + (height - padding * 2) * (max - point.low) / range;
+        const closeY = padding + (height - padding * 2) * (max - point.close) / range;
+        const bullish = point.close >= point.open;
+
+        context.strokeStyle = point.live
+            ? "#ffffff"
+            : bullish ? "#32d5a4" : "#ff6577";
+        context.lineWidth = point.live ? 1.5 : 1;
+        context.beginPath();
+        context.moveTo(x, highY);
+        context.lineTo(x, lowY);
+        context.stroke();
+
+        context.fillStyle = bullish ? "#32d5a4" : "#ff6577";
+        context.fillRect(
+            x - candleWidth / 2,
+            Math.min(openY, closeY),
+            candleWidth,
+            Math.max(2, Math.abs(closeY - openY))
+        );
+    });
+
     function line(key, color) {
         context.strokeStyle = color;
         context.lineWidth = 2;
         context.beginPath();
 
         chart.forEach((point, index) => {
-            const x = padding + (width - padding * 2) * index / (chart.length - 1);
+            const x = padding + candleSpacing * (index + 0.5);
             const y = padding + (height - padding * 2) * (max - point[key]) / range;
 
             if (index === 0) {
@@ -313,7 +343,6 @@ function drawChart(chart) {
         context.stroke();
     }
 
-    line("close", "#edf2f7");
     line("ema20", "#32d5a4");
     line("ema50", "#f7c84b");
 }
