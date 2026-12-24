@@ -12,7 +12,7 @@ const analysisHeading = document.querySelector("#analysis-heading");
 const analysisText = document.querySelector("#analysis-text");
 const analysisValues = document.querySelector("#analysis-values");
 
-const API_BASE = "https://9chbzu-ip-117-250-28-101.tunnelmole.net";
+const API_BASE = "https://nytpga-ip-117-250-28-101.tunnelmole.net";
 
 let selectedSymbol = "XAUUSD";
 let toastTimer = null;
@@ -30,6 +30,18 @@ function formatNumber(value, places = 2) {
         return "N/A";
     }
     return Number(value).toFixed(places);
+}
+
+async function readJsonResponse(response) {
+    const text = await response.text();
+
+    try {
+        return JSON.parse(text);
+    } catch {
+        throw new Error(
+            `Live API returned a non-JSON response (HTTP ${response.status}).`
+        );
+    }
 }
 
 function signalClass(signal) {
@@ -355,7 +367,7 @@ async function loadChart(symbol) {
         const response = await fetch(
             `${API_BASE}/api/chart?symbol=${encodeURIComponent(symbol)}`
         );
-        const data = await response.json();
+        const data = await readJsonResponse(response);
 
         if (!response.ok) {
             throw new Error(data.error || "Chart request failed.");
@@ -388,7 +400,7 @@ async function loadOverview() {
 
     try {
         const response = await fetch(`${API_BASE}/api/overview`);
-        const data = await response.json();
+        const data = await readJsonResponse(response);
 
         if (!response.ok) {
             throw new Error(data.error || "Overview request failed.");
@@ -428,7 +440,7 @@ async function placeDemoOrder(symbol, signalCode) {
                 volume: 0.01,
             }),
         });
-        const data = await response.json();
+        const data = await readJsonResponse(response);
 
         if (!response.ok) {
             throw new Error(data.error || "Demo order failed.");
