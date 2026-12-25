@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "docs" / "data"
 CHART_DIR = DATA_DIR / "charts"
 METRICS_FILE = DATA_DIR / "metrics.json"
-LIVE_MIN_ACCURACY = 50.0
+LIVE_MIN_ACCURACY = 90.0
 ATR_SL = 1.5
 ATR_TP = 2.0
 

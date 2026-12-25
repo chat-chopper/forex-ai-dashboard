@@ -212,7 +212,7 @@ function renderSignals(signals) {
                     <span>Historical accuracy</span>
                     <span>${accuracy}</span>
                     <span>Approval gate</span>
-                    <span>50% minimum</span>
+                    <span>90% minimum</span>
                     ${status}
                     ${levels}
                     <span>Candle</span>
