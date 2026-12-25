@@ -182,9 +182,6 @@ function renderSignals(signals) {
 
         const stop = item.stop === null ? "N/A" : formatNumber(item.stop, 5);
         const target = item.target === null ? "N/A" : formatNumber(item.target, 5);
-        const accuracy = item.accuracy === null
-            ? "N/A"
-            : `${formatNumber(item.accuracy, 2)}%`;
         const levels = item.signal === "WAIT" ? "" : `
             <span>SL / TP</span>
             <span>${stop} / ${target}</span>
@@ -209,10 +206,6 @@ function renderSignals(signals) {
                     <span>${formatNumber(item.rsi, 2)}</span>
                     <span>ATR</span>
                     <span>${formatNumber(item.atr, 5)}</span>
-                    <span>Historical accuracy</span>
-                    <span>${accuracy}</span>
-                    <span>Approval gate</span>
-                    <span>90% minimum</span>
                     ${status}
                     ${levels}
                     <span>Candle</span>
