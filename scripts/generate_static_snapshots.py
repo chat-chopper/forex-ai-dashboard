@@ -258,13 +258,13 @@ def build_market(symbol, yahoo_symbol, metrics):
         analysis = signal_analysis(latest, signal)
     elif accuracy is None:
         analysis = (
-            "LOW CONFIDENCE: raw V9 signal found, but no "
-            "V9 backtest accuracy is available."
+            "BLOCKED: raw V9 signal found, but no V9 backtest "
+            "accuracy is available."
         )
     else:
         analysis = (
-            "LOW CONFIDENCE: raw V9 signal found, but historical "
-            f"accuracy {accuracy:.2f}% is below the "
+            "BLOCKED: raw V9 signal found, but historical accuracy "
+            f"{accuracy:.2f}% is below the "
             f"{LIVE_MIN_ACCURACY:.0f}% approval gate."
         )
 
@@ -315,9 +315,9 @@ def build_market(symbol, yahoo_symbol, metrics):
         "signal_code": signal,
         "approved": approved,
         "signal_status": (
-            "APPROVED"
+            "HIGH CONFIDENCE"
             if approved
-            else "LOW CONFIDENCE"
+            else             "BLOCKED"
             if signal != 0
             else "WAIT"
         ),

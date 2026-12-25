@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T14:57:32.745512+00:00",
+  "generated_at": "2026-12-25T15:08:06.580264+00:00",
   "source": "GitHub Actions static snapshot",
   "update_frequency": "Every 15 minutes",
   "signals": [
@@ -586,7 +586,7 @@
       "signal": "SELL",
       "signal_code": -1,
       "approved": false,
-      "signal_status": "LOW CONFIDENCE",
+      "signal_status": "BLOCKED",
       "ema20": 161.84309,
       "ema50": 161.87308,
       "macd": -0.031421,
@@ -597,7 +597,7 @@
       "target": 161.66588,
       "accuracy": null,
       "accuracy_gate": 90.0,
-      "analysis": "LOW CONFIDENCE: raw V9 signal found, but no V9 backtest accuracy is available.",
+      "analysis": "BLOCKED: raw V9 signal found, but no V9 backtest accuracy is available.",
       "chart": [
         {
           "time": "2026-12-24T16:45:00+00:00",
@@ -1160,7 +1160,7 @@
       "signal": "BUY",
       "signal_code": 1,
       "approved": false,
-      "signal_status": "LOW CONFIDENCE",
+      "signal_status": "BLOCKED",
       "ema20": 1.07074,
       "ema50": 1.07056,
       "macd": 0.000143,
@@ -1171,7 +1171,7 @@
       "target": 1.0723,
       "accuracy": null,
       "accuracy_gate": 90.0,
-      "analysis": "LOW CONFIDENCE: raw V9 signal found, but no V9 backtest accuracy is available.",
+      "analysis": "BLOCKED: raw V9 signal found, but no V9 backtest accuracy is available.",
       "chart": [
         {
           "time": "2026-12-24T14:00:00+00:00",
