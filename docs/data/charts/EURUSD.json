@@ -17,7 +17,7 @@
   "stop": 1.07107,
   "target": 1.0723,
   "accuracy": null,
-  "accuracy_gate": 80.0,
+  "accuracy_gate": 50.0,
   "analysis": "LOW CONFIDENCE: raw V9 signal found, but no V9 backtest accuracy is available.",
   "chart": [
     {

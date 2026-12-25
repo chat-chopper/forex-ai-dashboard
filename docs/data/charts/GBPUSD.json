@@ -17,7 +17,7 @@
   "stop": null,
   "target": null,
   "accuracy": null,
-  "accuracy_gate": 80.0,
+  "accuracy_gate": 50.0,
   "analysis": "WAIT: indicators are not aligned. EMA is bearish, MACD is bullish, and RSI is bullish.",
   "chart": [
     {
