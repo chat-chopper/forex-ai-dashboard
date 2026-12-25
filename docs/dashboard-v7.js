@@ -12,7 +12,7 @@ const analysisHeading = document.querySelector("#analysis-heading");
 const analysisText = document.querySelector("#analysis-text");
 const analysisValues = document.querySelector("#analysis-values");
 
-const API_BASE = "https://28j6qd-ip-117-250-28-101.tunnelmole.net";
+const SNAPSHOT_BASE = "./data";
 
 let selectedSymbol = "XAUUSD";
 let toastTimer = null;
@@ -189,16 +189,6 @@ function renderSignals(signals) {
             <span>SL / TP</span>
             <span>${stop} / ${target}</span>
         `;
-        const orderButton = item.signal === "WAIT" ? "" : `
-            <button
-                class="demo-order-button"
-                type="button"
-                data-symbol="${escapeHtml(item.symbol)}"
-                data-signal-code="${item.signal_code}"
-            >
-                Place demo order
-            </button>
-        `;
         const status = item.signal === "WAIT"
             ? ""
             : `<span>Signal status</span><span>${escapeHtml(item.signal_status)}</span>`;
@@ -225,9 +215,10 @@ function renderSignals(signals) {
                     <span>80% minimum</span>
                     ${status}
                     ${levels}
-                    ${orderButton}
                     <span>Candle</span>
-                    <span>${escapeHtml(item.candle_time.replace("T", " "))}</span>
+                    <span>${escapeHtml(item.candle_time
+                        ? item.candle_time.replace("T", " ")
+                        : "Unavailable")}</span>
                 </div>
             </article>
         `;
@@ -365,12 +356,16 @@ async function loadChart(symbol) {
 
     try {
         const response = await fetch(
-            `${API_BASE}/api/chart?symbol=${encodeURIComponent(symbol)}`
+            `${SNAPSHOT_BASE}/charts/${encodeURIComponent(symbol)}.json?v=${Date.now()}`
         );
         const data = await readJsonResponse(response);
 
         if (!response.ok) {
             throw new Error(data.error || "Chart request failed.");
+        }
+
+        if (!data.chart || data.chart.length === 0) {
+            throw new Error("No live snapshot is available for this symbol.");
         }
 
         drawChart(data.chart);
@@ -399,7 +394,9 @@ async function loadOverview() {
     statusDot.classList.remove("online");
 
     try {
-        const response = await fetch(`${API_BASE}/api/overview`);
+        const response = await fetch(
+            `${SNAPSHOT_BASE}/overview.json?v=${Date.now()}`
+        );
         const data = await readJsonResponse(response);
 
         if (!response.ok) {
@@ -418,59 +415,9 @@ async function loadOverview() {
     }
 }
 
-async function placeDemoOrder(symbol, signalCode) {
-    const direction = signalCode === 1 ? "BUY" : "SELL";
-
-    if (!window.confirm(
-        `Place a 0.01-lot demo ${direction} order for ${symbol}?`
-    )) {
-        return;
-    }
-
-    try {
-        const response = await fetch(`${API_BASE}/api/place_demo_order`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-                confirm: true,
-                symbol,
-                signal_code: signalCode,
-                volume: 0.01,
-            }),
-        });
-        const data = await readJsonResponse(response);
-
-        if (!response.ok) {
-            throw new Error(data.error || "Demo order failed.");
-        }
-
-        showToast(
-            `Demo ${data.direction} placed. Ticket ${data.ticket}.`,
-            data.direction
-        );
-        await loadOverview();
-    } catch (error) {
-        showToast(error.message);
-    }
-}
-
 refreshButton.addEventListener("click", loadOverview);
 notificationButton.addEventListener("click", enableNotifications);
 chartSymbol.addEventListener("change", (event) => loadChart(event.target.value));
-signalGrid.addEventListener("click", (event) => {
-    const button = event.target.closest(".demo-order-button");
-
-    if (!button) {
-        return;
-    }
-
-    placeDemoOrder(
-        button.dataset.symbol,
-        Number(button.dataset.signalCode)
-    );
-});
 
 updateNotificationStatus();
 loadOverview();

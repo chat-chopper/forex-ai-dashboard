@@ -1,0 +1,57 @@
+name: Update static dashboard snapshots
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/update-static-dashboard.yml"
+      - "scripts/generate_static_snapshots.py"
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: static-dashboard-snapshots
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate snapshots
+        run: python scripts/generate_static_snapshots.py
+
+      - name: Commit snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "No snapshot changes."
+          else
+            git commit -m "Update static dashboard snapshots"
+            git push
+          fi
+
+      - name: Trigger GitHub Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST repos/${{ github.repository }}/pages/builds

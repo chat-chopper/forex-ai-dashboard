@@ -1,0 +1,23 @@
+{
+  "symbol": "Crash 100 Index",
+  "candle_time": null,
+  "close": null,
+  "bid": null,
+  "ask": null,
+  "signal": "WAIT",
+  "signal_code": 0,
+  "approved": false,
+  "signal_status": "WAIT",
+  "ema20": null,
+  "ema50": null,
+  "macd": null,
+  "macd_signal": null,
+  "rsi": null,
+  "atr": null,
+  "stop": null,
+  "target": null,
+  "accuracy": null,
+  "accuracy_gate": 80.0,
+  "analysis": "Live snapshot unavailable for this synthetic index.",
+  "chart": []
+}

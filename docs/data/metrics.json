@@ -1,0 +1,41 @@
+{
+  "XAUUSD": {
+    "available": true,
+    "trades": 214,
+    "wins": 109,
+    "losses": 105,
+    "breakeven": 0,
+    "win_rate": 50.93,
+    "loss_rate": 49.07,
+    "net_R": 36.0362,
+    "expectancy_R": 0.1684,
+    "profit_factor": 1.3471,
+    "max_drawdown_R": 14.0
+  },
+  "Boom 100 Index": {
+    "available": true,
+    "trades": 234,
+    "wins": 108,
+    "losses": 126,
+    "breakeven": 0,
+    "win_rate": 46.15,
+    "loss_rate": 53.85,
+    "net_R": 18.3265,
+    "expectancy_R": 0.0783,
+    "profit_factor": 1.1466,
+    "max_drawdown_R": 15.6186
+  },
+  "paper": {
+    "available": true,
+    "trades": 5,
+    "wins": 2,
+    "losses": 3,
+    "breakeven": 0,
+    "win_rate": 40.0,
+    "loss_rate": 60.0,
+    "net_R": -0.3333,
+    "expectancy_R": -0.0667,
+    "profit_factor": 0.8889,
+    "max_drawdown_R": 1.0
+  }
+}
