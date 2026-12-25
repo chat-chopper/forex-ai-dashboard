@@ -12,7 +12,7 @@ const analysisHeading = document.querySelector("#analysis-heading");
 const analysisText = document.querySelector("#analysis-text");
 const analysisValues = document.querySelector("#analysis-values");
 
-const API_BASE = "https://guswvw-ip-117-250-28-101.tunnelmole.net";
+const API_BASE = "https://28j6qd-ip-117-250-28-101.tunnelmole.net";
 
 let selectedSymbol = "XAUUSD";
 let toastTimer = null;
