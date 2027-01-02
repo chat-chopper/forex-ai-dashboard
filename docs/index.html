@@ -12,7 +12,7 @@
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://chat-chopper.github.io/forex-ai-dashboard/">
     <meta name="twitter:card" content="summary">
-    <link rel="stylesheet" href="./dashboard.css?v=20270102-market-watch">
+    <link rel="stylesheet" href="./dashboard.css?v=20270102-live-market-watch">
 </head>
 <body>
     <header>
@@ -34,46 +34,32 @@
     </header>
 
     <main>
-        <section aria-labelledby="market-watch-heading">
-            <div class="section-heading">
-                <div>
-                    <p class="eyebrow">WATCHLIST</p>
-                    <h2 id="market-watch-heading">Market Watch</h2>
-                    <p class="subtitle">FX and metals snapshots update every 15 minutes; synthetic indices refresh from Deriv M15 candles every minute.</p>
+        <section class="market-overview-grid">
+            <div class="signal-market-panel">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">CURRENT MARKET</p>
+                        <h2>V9 Signals</h2>
+                    </div>
+                    <button id="refresh-button" type="button">Refresh now</button>
+                </div>
+                <div id="signal-grid" class="signal-grid">
+                    <div class="card loading">Loading live signals...</div>
                 </div>
             </div>
-            <div class="card market-watch-card">
-                <div class="market-watch-scroll">
-                    <table class="market-watch-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Market</th>
-                                <th scope="col">Last close</th>
-                                <th scope="col">Signal</th>
-                                <th scope="col">Status</th>
-                                <th scope="col">Source</th>
-                                <th scope="col">M15 candle</th>
-                            </tr>
-                        </thead>
-                        <tbody id="market-watch-body">
-                            <tr><td colspan="6" class="loading">Loading market data...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
 
-        <section>
-            <div class="section-heading">
-                <div>
-                    <p class="eyebrow">CURRENT MARKET</p>
-                    <h2>V9 Signals</h2>
+            <aside class="card market-watch-panel" aria-labelledby="market-watch-heading">
+                <div class="section-heading compact">
+                    <div>
+                        <p class="eyebrow">LIVE PRICES</p>
+                        <h2 id="market-watch-heading">Market Watch</h2>
+                    </div>
                 </div>
-                <button id="refresh-button" type="button">Refresh now</button>
-            </div>
-            <div id="signal-grid" class="signal-grid">
-                <div class="card loading">Loading live signals...</div>
-            </div>
+                <p id="market-watch-updated" class="market-watch-updated">Connecting to live markets...</p>
+                <div id="market-watch-list" class="market-watch-list">
+                    <p class="loading">Loading market data...</p>
+                </div>
+            </aside>
         </section>
 
         <section class="dashboard-grid">
@@ -194,7 +180,7 @@
         </section>
 
         <p class="notice">
-            Educational dashboard only. Forex data is refreshed by scheduled GitHub Actions snapshots every 15 minutes; synthetic-index charts use Deriv M15 data refreshed every minute.
+            Educational dashboard only. Market Watch uses Deriv live prices; charts use Deriv M15 candles refreshed every minute, subject to market hours.
             Signals are historical-model outputs and not financial advice.
             Only signals that pass the internal 90% confidence gate are approved.
             Historical accuracy is not a guarantee.
@@ -204,6 +190,6 @@
     </main>
 
     <div id="notification-toast" class="toast" role="status" aria-live="polite"></div>
-    <script src="./dashboard-v7.js?v=20270102-market-watch"></script>
+    <script src="./dashboard-v7.js?v=20270102-live-market-watch"></script>
 </body>
 </html>

@@ -8,13 +8,18 @@ const notificationStatus = document.querySelector("#notification-status");
 const notificationToast = document.querySelector("#notification-toast");
 const chartSymbol = document.querySelector("#chart-symbol");
 const chartTitle = document.querySelector("#chart-title");
-const marketWatchBody = document.querySelector("#market-watch-body");
+const marketWatchList = document.querySelector("#market-watch-list");
+const marketWatchUpdated = document.querySelector("#market-watch-updated");
 const analysisHeading = document.querySelector("#analysis-heading");
 const analysisText = document.querySelector("#analysis-text");
 const analysisValues = document.querySelector("#analysis-values");
 
 const SNAPSHOT_BASE = "./data";
 const DERIV_SYMBOLS = {
+    XAUUSD: "frxXAUUSD",
+    USDJPY: "frxUSDJPY",
+    EURUSD: "frxEURUSD",
+    GBPUSD: "frxGBPUSD",
     "Boom 100 Index": "BOOM100",
     "Crash 100 Index": "CRASH100",
     "Boom 500 Index": "BOOM500",
@@ -24,13 +29,31 @@ const DERIV_SYMBOLS = {
     "Volatility 75 (1s) Index": "1HZ75V",
     "Volatility 100 (1s) Index": "1HZ100V",
 };
+const SYNTHETIC_SYMBOLS = new Set([
+    "Boom 100 Index",
+    "Crash 100 Index",
+    "Boom 500 Index",
+    "Crash 500 Index",
+    "Volatility 75 Index",
+    "Volatility 100 Index",
+    "Volatility 75 (1s) Index",
+    "Volatility 100 (1s) Index",
+]);
+const LIVE_MIN_ACCURACY = 90;
 const DERIV_CHART_CACHE_MS = 60_000;
 
 let selectedSymbol = "XAUUSD";
 let toastTimer = null;
-let syntheticChartsLoading = false;
-let overviewSignals = [];
-let syntheticSignals = [];
+let liveMarketsLoading = false;
+let liveSignals = [];
+let backtestMetrics = {};
+let liveMarketsUpdatedAt = null;
+let livePriceSocket = null;
+let livePriceRetryTimer = null;
+let nextLivePriceRequestId = 1;
+const livePriceRequests = new Map();
+const livePriceSubscriptions = new Map();
+const marketRecheckTimers = new Map();
 const derivChartCache = new Map();
 const pendingDerivCharts = new Map();
 
@@ -148,6 +171,7 @@ function notifyEntries(signals) {
     signals.forEach((item) => {
         if (
             item.error ||
+            !item.approved ||
             (item.signal !== "BUY" && item.signal !== "SELL")
         ) {
             return;
@@ -187,41 +211,47 @@ function notifyEntries(signals) {
 }
 
 function renderMarketWatch(signals) {
-    if (signals.length === 0) {
-        marketWatchBody.innerHTML =
-            '<tr><td colspan="6" class="loading">Loading market data...</td></tr>';
-        return;
-    }
-
-    marketWatchBody.innerHTML = signals.map((item) => {
-        const source = DERIV_SYMBOLS[item.symbol] ? "Deriv M15" : "Static snapshot";
-
+    const hasMarketData = signals.some((item) => !item.error);
+    marketWatchUpdated.textContent = !liveMarketsUpdatedAt
+        ? "Waiting for live prices..."
+        : hasMarketData
+            ? `M15 candles updated ${new Date(liveMarketsUpdatedAt).toLocaleTimeString()} · connecting live prices`
+            : "M15 candle feed unavailable · reconnecting...";
+    marketWatchList.innerHTML = signals.map((item) => {
         if (item.error) {
             return `
-                <tr>
-                    <th scope="row">${escapeHtml(item.symbol)}</th>
-                    <td class="error">${escapeHtml(item.error)}</td>
-                    <td>—</td>
-                    <td>Unavailable</td>
-                    <td>${source}</td>
-                    <td>Unavailable</td>
-                </tr>
+                <button class="market-watch-row" type="button" disabled data-symbol="${escapeHtml(item.symbol)}">
+                    <span class="market-watch-name">
+                        <strong>${escapeHtml(item.symbol)}</strong>
+                        <small class="market-watch-error">${escapeHtml(item.error)}</small>
+                    </span>
+                    <span class="market-watch-price">N/A</span>
+                </button>
             `;
         }
 
-        const candleTime = item.candle_time
-            ? item.candle_time.replace("T", " ").replace("+00:00", " UTC")
-            : "Unavailable";
+        const status = item.signal === "WAIT" ? "" : `
+            <small class="market-watch-status" data-role="signal-status">${escapeHtml(item.signal_status)}</small>
+        `;
 
         return `
-            <tr>
-                <th scope="row">${escapeHtml(item.symbol)}</th>
-                <td class="market-watch-price">${formatNumber(item.close, 5)}</td>
-                <td><span class="signal ${signalClass(item.signal)}">${escapeHtml(item.signal)}</span></td>
-                <td>${escapeHtml(item.signal_status || "Unavailable")}</td>
-                <td>${source}</td>
-                <td>${escapeHtml(candleTime)}</td>
-            </tr>
+            <button
+                class="market-watch-row"
+                type="button"
+                data-symbol="${escapeHtml(item.symbol)}"
+                aria-label="Show ${escapeHtml(item.symbol)} in Chart View"
+            >
+                <span class="market-watch-name">
+                    <strong>${escapeHtml(item.symbol)}</strong>
+                    <small>${SYNTHETIC_SYMBOLS.has(item.symbol) ? "Synthetic" : "FX/Metal"} · Deriv</small>
+                </span>
+                <span class="market-watch-quote">
+                    <strong class="market-watch-price">${formatNumber(item.last_price, 5)}</strong>
+                    <span class="signal ${signalClass(item.signal)}">${escapeHtml(item.signal)}</span>
+                    <small class="market-watch-status" data-role="market-status">${escapeHtml(item.market_status || "Connecting...")}</small>
+                    ${status}
+                </span>
+            </button>
         `;
     }).join("");
 }
@@ -230,7 +260,7 @@ function renderSignals(signals) {
     signalGrid.innerHTML = signals.map((item) => {
         if (item.error) {
             return `
-                <article class="card">
+                <article class="card" data-symbol="${escapeHtml(item.symbol)}">
                     <h3>${escapeHtml(item.symbol)}</h3>
                     <p class="error">${escapeHtml(item.error)}</p>
                 </article>
@@ -243,18 +273,14 @@ function renderSignals(signals) {
             <span>SL / TP</span>
             <span>${stop} / ${target}</span>
         `;
-        const status = item.signal === "WAIT"
-            ? ""
-            : `<span>Signal status</span><span>${escapeHtml(item.signal_status)}</span>`;
-
         return `
-            <article class="card">
+            <article class="card" data-symbol="${escapeHtml(item.symbol)}">
                 <h3>${escapeHtml(item.symbol)}</h3>
                 <span class="signal ${signalClass(item.signal)}">${escapeHtml(item.signal)}</span>
-                <div class="price">${formatNumber(item.close, 5)}</div>
+                <div class="price" data-role="live-price">${formatNumber(item.last_price, 5)}</div>
                 <div class="details">
-                    <span>Bid / Ask</span>
-                    <span>${formatNumber(item.bid, 5)} / ${formatNumber(item.ask, 5)}</span>
+                    <span>Last closed</span>
+                    <span>${formatNumber(item.close, 5)}</span>
                     <span>EMA 20 / 50</span>
                     <span>${formatNumber(item.ema20, 5)} / ${formatNumber(item.ema50, 5)}</span>
                     <span>MACD / Signal</span>
@@ -263,7 +289,8 @@ function renderSignals(signals) {
                     <span>${formatNumber(item.rsi, 2)}</span>
                     <span>ATR</span>
                     <span>${formatNumber(item.atr, 5)}</span>
-                    ${status}
+                    <span>Signal status</span>
+                    <span>${escapeHtml(item.signal_status)}</span>
                     ${levels}
                     <span>Candle</span>
                     <span>${escapeHtml(item.candle_time
@@ -486,7 +513,7 @@ function averageTrueRange(candles, period = 14) {
     return result;
 }
 
-function deriveSyntheticSignal(symbol, candles) {
+function deriveLiveSignal(symbol, candles) {
     const closedCandles = candles.slice(0, -1);
     const closes = closedCandles.map((candle) => candle.close);
     const ema20 = exponentialMovingAverage(closes, 20);
@@ -499,6 +526,10 @@ function deriveSyntheticSignal(symbol, candles) {
     const atr = averageTrueRange(closedCandles);
     const index = closedCandles.length - 1;
     const latest = closedCandles[index];
+    const marketPrice = candles[candles.length - 1].close;
+    const accuracy = Number.isFinite(backtestMetrics[symbol]?.win_rate)
+        ? backtestMetrics[symbol].win_rate
+        : null;
 
     if (
         !latest
@@ -514,7 +545,12 @@ function deriveSyntheticSignal(symbol, candles) {
     score += rsi[index] > 50 ? 1 : -1;
     const signalCode = score >= 3 ? 1 : score <= -3 ? -1 : 0;
     const signal = signalCode === 1 ? "BUY" : signalCode === -1 ? "SELL" : "WAIT";
-    const entry = latest.close;
+    const approved = (
+        signalCode !== 0
+        && accuracy !== null
+        && accuracy >= LIVE_MIN_ACCURACY
+    );
+    const entry = marketPrice;
     const stop = signalCode === 1
         ? entry - atr[index] * 1.5
         : signalCode === -1 ? entry + atr[index] * 1.5 : null;
@@ -527,18 +563,28 @@ function deriveSyntheticSignal(symbol, candles) {
         }, MACD is ${
             macd[index] > macdSignal[index] ? "bullish" : "bearish"
         }, and RSI is ${rsi[index] > 50 ? "bullish" : "bearish"}.`
-        : "BLOCKED: raw V9 signal found, but no synthetic-index backtest accuracy is available.";
+        : approved
+            ? `${signal} BIAS: EMA20, MACD, and RSI are aligned.`
+            : accuracy === null
+                ? "BLOCKED: raw V9 signal found, but no backtest accuracy is available."
+                : `BLOCKED: raw V9 signal found, but historical accuracy ${accuracy.toFixed(2)}% is below the ${LIVE_MIN_ACCURACY}% approval gate.`;
 
     return {
         symbol,
         candle_time: latest.time,
         close: latest.close,
-        bid: null,
-        ask: null,
+        last_price: marketPrice,
+        market_status: "Connecting...",
         signal,
         signal_code: signalCode,
-        approved: false,
-        signal_status: signalCode === 0 ? "WAIT" : "UNVALIDATED — no backtest",
+        approved,
+        signal_status: signalCode === 0
+            ? "WAIT"
+            : approved
+                ? "HIGH CONFIDENCE"
+                : accuracy === null
+                    ? "UNVALIDATED — no backtest"
+                    : "BLOCKED — below 90% gate",
         ema20: ema20[index],
         ema50: ema50[index],
         macd: macd[index],
@@ -547,8 +593,8 @@ function deriveSyntheticSignal(symbol, candles) {
         atr: atr[index],
         stop,
         target,
-        accuracy: null,
-        accuracy_gate: 90,
+        accuracy,
+        accuracy_gate: LIVE_MIN_ACCURACY,
         analysis,
     };
 }
@@ -599,12 +645,13 @@ function chartFromDerivCandles(rawCandles, symbol) {
             ...candle,
             ema20: ema20[valueIndex],
             ema50: ema50[valueIndex],
+            live: valueIndex === candles.length - 1,
         };
     });
 
     return {
         chart,
-        signal: deriveSyntheticSignal(symbol, candles),
+        signal: deriveLiveSignal(symbol, candles),
     };
 }
 
@@ -718,6 +765,236 @@ async function fetchDerivCharts(symbols) {
     });
 }
 
+function updateMarketWatchRow(symbol, market) {
+    const row = Array.from(
+        marketWatchList.querySelectorAll(".market-watch-row")
+    ).find((item) => item.dataset.symbol === symbol);
+
+    if (!row) {
+        return;
+    }
+
+    row.querySelector(".market-watch-price").textContent =
+        formatNumber(market.last_price, 5);
+    const marketStatus = row.querySelector('[data-role="market-status"]');
+
+    if (marketStatus) {
+        marketStatus.textContent = market.market_status;
+    }
+}
+
+function updateLiveQuote(symbol, tick) {
+    const quote = Number(tick.quote);
+    const epoch = Number(tick.epoch);
+
+    if (!Number.isFinite(quote) || !Number.isFinite(epoch)) {
+        console.error(`Deriv returned an invalid live tick for ${symbol}.`);
+        return;
+    }
+
+    const market = liveSignals.find((item) => item.symbol === symbol);
+
+    if (!market || market.error) {
+        return;
+    }
+
+    const updatedAt = new Date(epoch * 1000);
+    market.last_price = quote;
+    market.market_status = `LIVE · ${updatedAt.toLocaleTimeString()}`;
+    marketWatchUpdated.textContent =
+        "Streaming live prices · M15 charts refresh every minute";
+
+    if (market.signal_code === 1) {
+        market.stop = quote - market.atr * 1.5;
+        market.target = quote + market.atr * 2;
+    } else if (market.signal_code === -1) {
+        market.stop = quote + market.atr * 1.5;
+        market.target = quote - market.atr * 2;
+    }
+
+    const chartData = derivChartCache.get(symbol);
+    const liveCandle = chartData && chartData.chart[chartData.chart.length - 1];
+
+    if (liveCandle) {
+        liveCandle.close = quote;
+        liveCandle.high = Math.max(liveCandle.high, quote);
+        liveCandle.low = Math.min(liveCandle.low, quote);
+    }
+
+    const signalCard = Array.from(
+        signalGrid.querySelectorAll("article[data-symbol]")
+    ).find((item) => item.dataset.symbol === symbol);
+
+    if (signalCard) {
+        signalCard.querySelector('[data-role="live-price"]').textContent =
+            formatNumber(quote, 5);
+        const detailLabels = Array.from(
+            signalCard.querySelectorAll(".details span")
+        );
+        const stopLabelIndex = detailLabels.findIndex(
+            (item) => item.textContent === "SL / TP"
+        );
+
+        if (stopLabelIndex !== -1) {
+            detailLabels[stopLabelIndex + 1].textContent =
+                `${formatNumber(market.stop, 5)} / ${formatNumber(market.target, 5)}`;
+        }
+    }
+
+    updateMarketWatchRow(symbol, market);
+
+    if (symbol === selectedSymbol) {
+        if (liveCandle) {
+            drawChart(chartData.chart);
+        }
+        const livePriceValue = analysisValues.querySelector("dd");
+
+        if (livePriceValue) {
+            livePriceValue.textContent = formatNumber(quote, 5);
+        }
+    }
+}
+
+function updateLiveMarketStatus(symbol, status) {
+    const market = liveSignals.find((item) => item.symbol === symbol);
+
+    if (!market || market.error) {
+        return;
+    }
+
+    market.market_status = status;
+    updateMarketWatchRow(symbol, market);
+}
+
+function subscribeToLivePrice(symbol) {
+    if (!livePriceSocket) {
+        return;
+    }
+
+    const reqId = nextLivePriceRequestId;
+    nextLivePriceRequestId += 1;
+    livePriceRequests.set(reqId, symbol);
+
+    try {
+        livePriceSocket.send(JSON.stringify({
+            ticks: DERIV_SYMBOLS[symbol],
+            subscribe: 1,
+            req_id: reqId,
+        }));
+    } catch (error) {
+        updateLiveMarketStatus(symbol, "Subscription failed");
+        console.error(`Could not subscribe to ${symbol}:`, error);
+    }
+}
+
+function scheduleMarketRecheck(symbol) {
+    if (marketRecheckTimers.has(symbol)) {
+        return;
+    }
+
+    const timer = setTimeout(() => {
+        marketRecheckTimers.delete(symbol);
+        subscribeToLivePrice(symbol);
+    }, 60_000);
+    marketRecheckTimers.set(symbol, timer);
+}
+
+function connectLivePrices() {
+    if (livePriceSocket || livePriceRetryTimer !== null) {
+        return;
+    }
+
+    const socket = new WebSocket(
+        "wss://api.derivws.com/trading/v1/options/ws/public"
+    );
+    livePriceSocket = socket;
+    livePriceRequests.clear();
+
+    socket.addEventListener("open", () => {
+        marketWatchUpdated.textContent = "Connecting to live price streams...";
+        Object.keys(DERIV_SYMBOLS).forEach(subscribeToLivePrice);
+    });
+
+    socket.addEventListener("message", (event) => {
+        let response;
+
+        try {
+            response = JSON.parse(event.data);
+        } catch (error) {
+            console.error("Deriv returned invalid live-price data.", error);
+            return;
+        }
+
+        const symbol = livePriceRequests.get(response.req_id)
+            || livePriceSubscriptions.get(response.subscription?.id);
+
+        if (!symbol) {
+            return;
+        }
+
+        if (response.error) {
+            const errorMessage = String(response.error.message || "");
+            const opening = errorMessage.match(
+                /Market will open at (.+?)\./i
+            );
+            updateLiveMarketStatus(
+                symbol,
+                opening ? `Closed · opens ${opening[1]}` : "Live feed unavailable"
+            );
+            scheduleMarketRecheck(symbol);
+            return;
+        }
+
+        if (response.msg_type !== "tick" || !response.tick) {
+            return;
+        }
+
+        if (response.subscription?.id) {
+            livePriceSubscriptions.set(response.subscription.id, symbol);
+        }
+        const recheckTimer = marketRecheckTimers.get(symbol);
+
+        if (recheckTimer !== undefined) {
+            clearTimeout(recheckTimer);
+            marketRecheckTimers.delete(symbol);
+        }
+        updateLiveQuote(symbol, response.tick);
+    });
+
+    socket.addEventListener("error", () => {
+        marketWatchUpdated.textContent = "Live price feed disconnected; reconnecting...";
+        socket.close();
+    });
+
+    socket.addEventListener("close", () => {
+        if (livePriceSocket !== socket) {
+            return;
+        }
+
+        livePriceSocket = null;
+        livePriceRequests.clear();
+        livePriceSubscriptions.clear();
+        marketRecheckTimers.forEach(clearTimeout);
+        marketRecheckTimers.clear();
+        liveSignals.forEach((market) => {
+            if (
+                !market.error
+                && market.market_status
+                && market.market_status.startsWith("LIVE")
+            ) {
+                updateLiveMarketStatus(market.symbol, "Reconnecting...");
+            }
+        });
+
+        if (livePriceRetryTimer === null) {
+            livePriceRetryTimer = setTimeout(() => {
+                livePriceRetryTimer = null;
+                connectLivePrices();
+            }, 5000);
+        }
+    });
+}
+
 async function fetchDerivChart(symbol) {
     const cached = derivChartCache.get(symbol);
 
@@ -753,12 +1030,12 @@ async function fetchDerivChart(symbol) {
     }
 }
 
-async function loadSyntheticCharts() {
-    if (syntheticChartsLoading) {
+async function loadLiveMarkets() {
+    if (liveMarketsLoading) {
         return;
     }
 
-    syntheticChartsLoading = true;
+    liveMarketsLoading = true;
     const cards = document.querySelectorAll(".synthetic-chart-card");
 
     cards.forEach((card) => {
@@ -770,7 +1047,26 @@ async function loadSyntheticCharts() {
     try {
         const results = await fetchDerivCharts(Object.keys(DERIV_SYMBOLS));
         const updatedAt = Date.now();
-        const nextSignals = [];
+        liveMarketsUpdatedAt = updatedAt;
+        liveSignals = Object.keys(DERIV_SYMBOLS).map((symbol) => {
+            const result = results.get(symbol);
+
+            if (!result || result.error) {
+                derivChartCache.delete(symbol);
+                return {
+                    symbol,
+                    error: result
+                        ? result.error
+                        : "Deriv did not return this market.",
+                };
+            }
+
+            derivChartCache.set(symbol, {
+                ...result,
+                fetchedAt: updatedAt,
+            });
+            return result.signal;
+        });
 
         cards.forEach((card) => {
             const symbol = card.dataset.symbol;
@@ -780,31 +1076,27 @@ async function loadSyntheticCharts() {
             if (!result || result.error) {
                 status.textContent = result
                     ? result.error
-                    : "Deriv did not return this chart.";
+                    : "Deriv did not return this market.";
                 status.classList.add("error");
-                nextSignals.push({
-                    symbol,
-                    error: result
-                        ? result.error
-                        : "Deriv did not return this chart.",
-                });
                 return;
             }
 
-            derivChartCache.set(symbol, {
-                ...result,
-                fetchedAt: updatedAt,
-            });
             drawChart(result.chart, card.querySelector("canvas"));
             status.textContent = `Updated ${new Date(updatedAt).toLocaleTimeString()}`;
-            nextSignals.push(result.signal);
         });
-        syntheticSignals = nextSignals;
-        renderSignals([...overviewSignals, ...syntheticSignals]);
-        renderMarketWatch([...overviewSignals, ...syntheticSignals]);
+        renderSignals(liveSignals);
+        renderMarketWatch(liveSignals);
+        notifyEntries(liveSignals);
+        statusText.textContent = `Live markets updated ${new Date(updatedAt).toLocaleTimeString()}`;
+        statusDot.classList.add("online");
+
+        if (results.get(selectedSymbol) && !results.get(selectedSymbol).error) {
+            await loadChart(selectedSymbol);
+        }
     } catch (error) {
-        syntheticSignals = Array.from(cards, (card) => ({
-            symbol: card.dataset.symbol,
+        liveMarketsUpdatedAt = Date.now();
+        liveSignals = Object.keys(DERIV_SYMBOLS).map((symbol) => ({
+            symbol,
             error: error.message,
         }));
         cards.forEach((card) => {
@@ -812,10 +1104,13 @@ async function loadSyntheticCharts() {
             status.textContent = error.message;
             status.classList.add("error");
         });
-        renderSignals([...overviewSignals, ...syntheticSignals]);
-        renderMarketWatch([...overviewSignals, ...syntheticSignals]);
+        renderSignals(liveSignals);
+        renderMarketWatch(liveSignals);
+        statusText.textContent = "Live market connection error";
+        statusDot.classList.remove("online");
     } finally {
-        syntheticChartsLoading = false;
+        liveMarketsLoading = false;
+        connectLivePrices();
     }
 }
 
@@ -824,58 +1119,31 @@ async function loadChart(symbol) {
     chartTitle.textContent = `${symbol} M15`;
 
     try {
-        if (DERIV_SYMBOLS[symbol]) {
-            const market = await fetchDerivChart(symbol);
+        if (!DERIV_SYMBOLS[symbol]) {
+            throw new Error(`No live market feed is configured for ${symbol}.`);
+        }
 
-            if (symbol !== selectedSymbol) {
-                return;
-            }
+        const market = await fetchDerivChart(symbol);
 
-            const { chart, signal } = market;
-
-            drawChart(chart);
-            analysisHeading.textContent = `${signal.signal} — ${symbol}`;
-            analysisText.textContent = signal.analysis;
-            analysisValues.innerHTML = `
-                <dt>Last closed candle</dt><dd>${formatNumber(signal.close, 5)}</dd>
-                <dt>EMA 20 / 50</dt><dd>${formatNumber(signal.ema20, 5)} / ${formatNumber(signal.ema50, 5)}</dd>
-                <dt>MACD / Signal</dt><dd>${formatNumber(signal.macd, 6)} / ${formatNumber(signal.macd_signal, 6)}</dd>
-                <dt>RSI</dt><dd>${formatNumber(signal.rsi, 2)}</dd>
-                <dt>ATR</dt><dd>${formatNumber(signal.atr, 5)}</dd>
-                <dt>Signal status</dt><dd>${escapeHtml(signal.signal_status)}</dd>
-                <dt>SL / TP</dt><dd>${formatNumber(signal.stop, 5)} / ${formatNumber(signal.target, 5)}</dd>
-                <dt>Data source</dt><dd>Deriv</dd>
-            `;
+        if (symbol !== selectedSymbol) {
             return;
         }
 
-        const response = await fetch(
-            `${SNAPSHOT_BASE}/charts/${encodeURIComponent(symbol)}.json?v=${Date.now()}`
-        );
-        const data = await readJsonResponse(response);
+        const { chart, signal } = market;
 
-        if (!response.ok) {
-            throw new Error(data.error || "Chart request failed.");
-        }
-
-        if (!data.chart || data.chart.length === 0) {
-            throw new Error("No live snapshot is available for this symbol.");
-        }
-
-        drawChart(data.chart);
-        analysisHeading.textContent = `${data.signal} — ${data.symbol}`;
-        analysisText.textContent = data.analysis;
-        const levels = data.signal === "WAIT" ? "" : `
-            <dt>SL / TP</dt>
-            <dd>${formatNumber(data.stop, 5)} / ${formatNumber(data.target, 5)}</dd>
-        `;
+        drawChart(chart);
+        analysisHeading.textContent = `${signal.signal} — ${symbol}`;
+        analysisText.textContent = signal.analysis;
         analysisValues.innerHTML = `
-            <dt>Close</dt><dd>${formatNumber(data.close, 5)}</dd>
-            <dt>EMA 20 / 50</dt><dd>${formatNumber(data.ema20, 5)} / ${formatNumber(data.ema50, 5)}</dd>
-            <dt>MACD / Signal</dt><dd>${formatNumber(data.macd, 6)} / ${formatNumber(data.macd_signal, 6)}</dd>
-            <dt>RSI</dt><dd>${formatNumber(data.rsi, 2)}</dd>
-            <dt>ATR</dt><dd>${formatNumber(data.atr, 5)}</dd>
-            ${levels}
+            <dt>Live price</dt><dd>${formatNumber(signal.last_price, 5)}</dd>
+            <dt>Last closed candle</dt><dd>${formatNumber(signal.close, 5)}</dd>
+            <dt>EMA 20 / 50</dt><dd>${formatNumber(signal.ema20, 5)} / ${formatNumber(signal.ema50, 5)}</dd>
+            <dt>MACD / Signal</dt><dd>${formatNumber(signal.macd, 6)} / ${formatNumber(signal.macd_signal, 6)}</dd>
+            <dt>RSI</dt><dd>${formatNumber(signal.rsi, 2)}</dd>
+            <dt>ATR</dt><dd>${formatNumber(signal.atr, 5)}</dd>
+            <dt>Signal status</dt><dd>${escapeHtml(signal.signal_status)}</dd>
+            <dt>SL / TP</dt><dd>${formatNumber(signal.stop, 5)} / ${formatNumber(signal.target, 5)}</dd>
+            <dt>Data source</dt><dd>Deriv live M15</dd>
         `;
     } catch (error) {
         if (symbol !== selectedSymbol) {
@@ -888,9 +1156,6 @@ async function loadChart(symbol) {
 }
 
 async function loadOverview() {
-    statusText.textContent = "Refreshing...";
-    statusDot.classList.remove("online");
-
     try {
         const response = await fetch(
             `${SNAPSHOT_BASE}/overview.json?v=${Date.now()}`
@@ -901,28 +1166,44 @@ async function loadOverview() {
             throw new Error(data.error || "Overview request failed.");
         }
 
-        overviewSignals = data.signals.filter((item) => !DERIV_SYMBOLS[item.symbol]);
-        renderSignals([...overviewSignals, ...syntheticSignals]);
-        renderMarketWatch([...overviewSignals, ...syntheticSignals]);
+        backtestMetrics = data.backtests || {};
         renderMetrics(data);
-        notifyEntries(overviewSignals);
-        statusText.textContent = `Updated ${new Date(data.generated_at).toLocaleTimeString()}`;
-        statusDot.classList.add("online");
-        await loadChart(selectedSymbol);
     } catch (error) {
-        signalGrid.innerHTML = `<div class="card error">${escapeHtml(error.message)}</div>`;
-        renderMarketWatch([...overviewSignals, ...syntheticSignals]);
-        statusText.textContent = "Connection error";
+        metricsGrid.innerHTML = `
+            <div class="card error">${escapeHtml(error.message)}</div>
+        `;
     }
 }
 
-refreshButton.addEventListener("click", loadOverview);
+async function refreshDashboard() {
+    await loadOverview();
+    await loadLiveMarkets();
+}
+
+refreshButton.addEventListener("click", refreshDashboard);
 notificationButton.addEventListener("click", enableNotifications);
 chartSymbol.addEventListener("change", (event) => loadChart(event.target.value));
+marketWatchList.addEventListener("click", (event) => {
+    const row = event.target.closest("button[data-symbol]");
 
-updateNotificationStatus();
-loadOverview();
-loadSyntheticCharts();
+    if (!row) {
+        return;
+    }
+
+    chartSymbol.value = row.dataset.symbol;
+    loadChart(row.dataset.symbol);
+    document.querySelector(".dashboard-grid").scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+    });
+});
+
+async function initializeDashboard() {
+    updateNotificationStatus();
+    await loadOverview();
+    await loadLiveMarkets();
+}
+
+initializeDashboard();
 setInterval(loadOverview, 60000);
-setInterval(loadSyntheticCharts, 60000);
-setInterval(() => loadChart(selectedSymbol), 5000);
+setInterval(loadLiveMarkets, 60000);
