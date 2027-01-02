@@ -28,6 +28,8 @@ const DERIV_CHART_CACHE_MS = 60_000;
 let selectedSymbol = "XAUUSD";
 let toastTimer = null;
 let syntheticChartsLoading = false;
+let overviewSignals = [];
+let syntheticSignals = [];
 const derivChartCache = new Map();
 const pendingDerivCharts = new Map();
 
@@ -369,7 +371,148 @@ function exponentialMovingAverage(values, period) {
     });
 }
 
-function chartFromDerivCandles(rawCandles) {
+function relativeStrengthIndex(values, period = 14) {
+    const result = Array(values.length).fill(null);
+
+    if (values.length <= period) {
+        return result;
+    }
+
+    let averageGain = 0;
+    let averageLoss = 0;
+
+    for (let index = 1; index <= period; index += 1) {
+        const change = values[index] - values[index - 1];
+        averageGain += Math.max(change, 0);
+        averageLoss += Math.max(-change, 0);
+    }
+
+    averageGain /= period;
+    averageLoss /= period;
+
+    function value() {
+        return averageLoss === 0
+            ? 100
+            : 100 - (100 / (1 + averageGain / averageLoss));
+    }
+
+    result[period] = value();
+
+    for (let index = period + 1; index < values.length; index += 1) {
+        const change = values[index] - values[index - 1];
+        averageGain = (
+            averageGain * (period - 1) + Math.max(change, 0)
+        ) / period;
+        averageLoss = (
+            averageLoss * (period - 1) + Math.max(-change, 0)
+        ) / period;
+        result[index] = value();
+    }
+
+    return result;
+}
+
+function averageTrueRange(candles, period = 14) {
+    const result = Array(candles.length).fill(null);
+
+    if (candles.length < period) {
+        return result;
+    }
+
+    const trueRanges = candles.map((candle, index) => {
+        if (index === 0) {
+            return candle.high - candle.low;
+        }
+
+        const previousClose = candles[index - 1].close;
+        return Math.max(
+            candle.high - candle.low,
+            Math.abs(candle.high - previousClose),
+            Math.abs(candle.low - previousClose)
+        );
+    });
+    let average = trueRanges.slice(0, period)
+        .reduce((total, range) => total + range, 0) / period;
+    result[period - 1] = average;
+
+    for (let index = period; index < candles.length; index += 1) {
+        average = (
+            average * (period - 1) + trueRanges[index]
+        ) / period;
+        result[index] = average;
+    }
+
+    return result;
+}
+
+function deriveSyntheticSignal(symbol, candles) {
+    const closedCandles = candles.slice(0, -1);
+    const closes = closedCandles.map((candle) => candle.close);
+    const ema20 = exponentialMovingAverage(closes, 20);
+    const ema50 = exponentialMovingAverage(closes, 50);
+    const ema12 = exponentialMovingAverage(closes, 12);
+    const ema26 = exponentialMovingAverage(closes, 26);
+    const macd = ema12.map((value, index) => value - ema26[index]);
+    const macdSignal = exponentialMovingAverage(macd, 9);
+    const rsi = relativeStrengthIndex(closes);
+    const atr = averageTrueRange(closedCandles);
+    const index = closedCandles.length - 1;
+    const latest = closedCandles[index];
+
+    if (
+        !latest
+        || [ema20[index], ema50[index], macd[index], macdSignal[index], rsi[index], atr[index]]
+            .some((value) => !Number.isFinite(value))
+    ) {
+        throw new Error(`Not enough closed candles to calculate ${symbol} signals.`);
+    }
+
+    let score = 0;
+    score += ema20[index] > ema50[index] ? 1 : -1;
+    score += macd[index] > macdSignal[index] ? 1 : -1;
+    score += rsi[index] > 50 ? 1 : -1;
+    const signalCode = score >= 3 ? 1 : score <= -3 ? -1 : 0;
+    const signal = signalCode === 1 ? "BUY" : signalCode === -1 ? "SELL" : "WAIT";
+    const entry = latest.close;
+    const stop = signalCode === 1
+        ? entry - atr[index] * 1.5
+        : signalCode === -1 ? entry + atr[index] * 1.5 : null;
+    const target = signalCode === 1
+        ? entry + atr[index] * 2
+        : signalCode === -1 ? entry - atr[index] * 2 : null;
+    const analysis = signalCode === 0
+        ? `WAIT: indicators are not aligned. EMA is ${
+            ema20[index] > ema50[index] ? "bullish" : "bearish"
+        }, MACD is ${
+            macd[index] > macdSignal[index] ? "bullish" : "bearish"
+        }, and RSI is ${rsi[index] > 50 ? "bullish" : "bearish"}.`
+        : "BLOCKED: raw V9 signal found, but no synthetic-index backtest accuracy is available.";
+
+    return {
+        symbol,
+        candle_time: latest.time,
+        close: latest.close,
+        bid: null,
+        ask: null,
+        signal,
+        signal_code: signalCode,
+        approved: false,
+        signal_status: signalCode === 0 ? "WAIT" : "UNVALIDATED — no backtest",
+        ema20: ema20[index],
+        ema50: ema50[index],
+        macd: macd[index],
+        macd_signal: macdSignal[index],
+        rsi: rsi[index],
+        atr: atr[index],
+        stop,
+        target,
+        accuracy: null,
+        accuracy_gate: 90,
+        analysis,
+    };
+}
+
+function chartFromDerivCandles(rawCandles, symbol) {
     if (!Array.isArray(rawCandles)) {
         throw new Error("Deriv did not return candle data.");
     }
@@ -408,7 +551,7 @@ function chartFromDerivCandles(rawCandles) {
     const ema20 = exponentialMovingAverage(closes, 20);
     const ema50 = exponentialMovingAverage(closes, 50);
 
-    return candles.slice(-60).map((candle, index) => {
+    const chart = candles.slice(-60).map((candle, index) => {
         const valueIndex = candles.length - 60 + index;
 
         return {
@@ -417,6 +560,11 @@ function chartFromDerivCandles(rawCandles) {
             ema50: ema50[valueIndex],
         };
     });
+
+    return {
+        chart,
+        signal: deriveSyntheticSignal(symbol, candles),
+    };
 }
 
 async function fetchDerivCharts(symbols) {
@@ -503,9 +651,10 @@ async function fetchDerivCharts(symbols) {
                 });
             } else {
                 try {
-                    results.set(symbol, {
-                        chart: chartFromDerivCandles(response.candles),
-                    });
+                    results.set(
+                        symbol,
+                        chartFromDerivCandles(response.candles, symbol)
+                    );
                 } catch (error) {
                     results.set(symbol, { error: error.message });
                 }
@@ -550,8 +699,8 @@ async function fetchDerivChart(symbol) {
             );
         }
 
-        derivChartCache.set(symbol, { chart: result.chart, fetchedAt: Date.now() });
-        return result.chart;
+        derivChartCache.set(symbol, { ...result, fetchedAt: Date.now() });
+        return result;
     });
 
     pendingDerivCharts.set(symbol, request);
@@ -580,6 +729,7 @@ async function loadSyntheticCharts() {
     try {
         const results = await fetchDerivCharts(Object.keys(DERIV_SYMBOLS));
         const updatedAt = Date.now();
+        const nextSignals = [];
 
         cards.forEach((card) => {
             const symbol = card.dataset.symbol;
@@ -591,22 +741,36 @@ async function loadSyntheticCharts() {
                     ? result.error
                     : "Deriv did not return this chart.";
                 status.classList.add("error");
+                nextSignals.push({
+                    symbol,
+                    error: result
+                        ? result.error
+                        : "Deriv did not return this chart.",
+                });
                 return;
             }
 
             derivChartCache.set(symbol, {
-                chart: result.chart,
+                ...result,
                 fetchedAt: updatedAt,
             });
             drawChart(result.chart, card.querySelector("canvas"));
             status.textContent = `Updated ${new Date(updatedAt).toLocaleTimeString()}`;
+            nextSignals.push(result.signal);
         });
+        syntheticSignals = nextSignals;
+        renderSignals([...overviewSignals, ...syntheticSignals]);
     } catch (error) {
+        syntheticSignals = Array.from(cards, (card) => ({
+            symbol: card.dataset.symbol,
+            error: error.message,
+        }));
         cards.forEach((card) => {
             const status = card.querySelector(".chart-status");
             status.textContent = error.message;
             status.classList.add("error");
         });
+        renderSignals([...overviewSignals, ...syntheticSignals]);
     } finally {
         syntheticChartsLoading = false;
     }
@@ -618,20 +782,25 @@ async function loadChart(symbol) {
 
     try {
         if (DERIV_SYMBOLS[symbol]) {
-            const chart = await fetchDerivChart(symbol);
+            const market = await fetchDerivChart(symbol);
 
             if (symbol !== selectedSymbol) {
                 return;
             }
 
-            const latest = chart[chart.length - 1];
+            const { chart, signal } = market;
 
             drawChart(chart);
-            analysisHeading.textContent = `${symbol} — LIVE M15`;
-            analysisText.textContent =
-                "Live candle history from Deriv. Chart data refreshes every minute.";
+            analysisHeading.textContent = `${signal.signal} — ${symbol}`;
+            analysisText.textContent = signal.analysis;
             analysisValues.innerHTML = `
-                <dt>Latest close</dt><dd>${formatNumber(latest.close, 5)}</dd>
+                <dt>Last closed candle</dt><dd>${formatNumber(signal.close, 5)}</dd>
+                <dt>EMA 20 / 50</dt><dd>${formatNumber(signal.ema20, 5)} / ${formatNumber(signal.ema50, 5)}</dd>
+                <dt>MACD / Signal</dt><dd>${formatNumber(signal.macd, 6)} / ${formatNumber(signal.macd_signal, 6)}</dd>
+                <dt>RSI</dt><dd>${formatNumber(signal.rsi, 2)}</dd>
+                <dt>ATR</dt><dd>${formatNumber(signal.atr, 5)}</dd>
+                <dt>Signal status</dt><dd>${escapeHtml(signal.signal_status)}</dd>
+                <dt>SL / TP</dt><dd>${formatNumber(signal.stop, 5)} / ${formatNumber(signal.target, 5)}</dd>
                 <dt>Data source</dt><dd>Deriv</dd>
             `;
             return;
@@ -689,9 +858,10 @@ async function loadOverview() {
             throw new Error(data.error || "Overview request failed.");
         }
 
-        renderSignals(data.signals);
+        overviewSignals = data.signals.filter((item) => !DERIV_SYMBOLS[item.symbol]);
+        renderSignals([...overviewSignals, ...syntheticSignals]);
         renderMetrics(data);
-        notifyEntries(data.signals);
+        notifyEntries(overviewSignals);
         statusText.textContent = `Updated ${new Date(data.generated_at).toLocaleTimeString()}`;
         statusDot.classList.add("online");
         await loadChart(selectedSymbol);
