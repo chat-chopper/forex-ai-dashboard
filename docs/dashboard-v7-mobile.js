@@ -27,6 +27,7 @@ const DERIV_CHART_CACHE_MS = 60_000;
 
 let selectedSymbol = "XAUUSD";
 let toastTimer = null;
+let syntheticChartsLoading = false;
 const derivChartCache = new Map();
 const pendingDerivCharts = new Map();
 
@@ -269,8 +270,7 @@ function renderMetrics(data) {
     metricsGrid.innerHTML = cards.join("");
 }
 
-function drawChart(chart) {
-    const canvas = document.querySelector("#price-chart");
+function drawChart(chart, canvas = document.querySelector("#price-chart")) {
     const context = canvas.getContext("2d");
     const rect = canvas.getBoundingClientRect();
     const ratio = window.devicePixelRatio || 1;
@@ -369,29 +369,73 @@ function exponentialMovingAverage(values, period) {
     });
 }
 
-async function fetchDerivChart(symbol) {
-    const derivSymbol = DERIV_SYMBOLS[symbol];
-
-    if (!derivSymbol) {
-        throw new Error("No live chart source is configured for this symbol.");
+function chartFromDerivCandles(rawCandles) {
+    if (!Array.isArray(rawCandles)) {
+        throw new Error("Deriv did not return candle data.");
     }
 
-    const cached = derivChartCache.get(symbol);
+    const candles = rawCandles.flatMap((candle) => {
+        const epoch = Number(candle.epoch);
+        const values = [
+            Number(candle.open),
+            Number(candle.high),
+            Number(candle.low),
+            Number(candle.close),
+        ];
 
-    if (cached && Date.now() - cached.fetchedAt < DERIV_CHART_CACHE_MS) {
-        return cached.chart;
+        if (
+            !Number.isFinite(epoch)
+            || Math.abs(epoch) > 8.64e12
+            || values.some((value) => !Number.isFinite(value))
+        ) {
+            return [];
+        }
+
+        return [{
+            time: new Date(epoch * 1000).toISOString(),
+            open: values[0],
+            high: values[1],
+            low: values[2],
+            close: values[3],
+        }];
+    });
+
+    if (candles.length < 60) {
+        throw new Error("Deriv returned fewer than 60 M15 candles.");
     }
 
-    const pending = pendingDerivCharts.get(symbol);
+    const closes = candles.map((candle) => candle.close);
+    const ema20 = exponentialMovingAverage(closes, 20);
+    const ema50 = exponentialMovingAverage(closes, 50);
 
-    if (pending) {
-        return pending;
+    return candles.slice(-60).map((candle, index) => {
+        const valueIndex = candles.length - 60 + index;
+
+        return {
+            ...candle,
+            ema20: ema20[valueIndex],
+            ema50: ema50[valueIndex],
+        };
+    });
+}
+
+async function fetchDerivCharts(symbols) {
+    const requestedSymbols = Array.from(new Set(symbols));
+
+    if (requestedSymbols.length === 0) {
+        return new Map();
     }
 
-    const request = new Promise((resolve, reject) => {
+    if (requestedSymbols.some((symbol) => !DERIV_SYMBOLS[symbol])) {
+        throw new Error("No live chart source is configured for a requested symbol.");
+    }
+
+    return new Promise((resolve, reject) => {
         const socket = new WebSocket(
             "wss://api.derivws.com/trading/v1/options/ws/public"
         );
+        const pending = new Map();
+        const results = new Map();
         let settled = false;
         const timeout = setTimeout(() => {
             finish(reject, new Error("Deriv chart request timed out."));
@@ -409,18 +453,25 @@ async function fetchDerivChart(symbol) {
         }
 
         socket.addEventListener("open", () => {
-            try {
-                socket.send(JSON.stringify({
-                    ticks_history: derivSymbol,
-                    adjust_start_time: 1,
-                    count: 100,
-                    end: "latest",
-                    granularity: 900,
-                    req_id: 1,
-                    style: "candles",
-                }));
-            } catch (error) {
-                finish(reject, error);
+            for (let index = 0; index < requestedSymbols.length; index += 1) {
+                const symbol = requestedSymbols[index];
+                const reqId = index + 1;
+                pending.set(reqId, symbol);
+
+                try {
+                    socket.send(JSON.stringify({
+                        ticks_history: DERIV_SYMBOLS[symbol],
+                        adjust_start_time: 1,
+                        count: 100,
+                        end: "latest",
+                        granularity: 900,
+                        req_id: reqId,
+                        style: "candles",
+                    }));
+                } catch (error) {
+                    finish(reject, error);
+                    return;
+                }
             }
         });
 
@@ -434,71 +485,35 @@ async function fetchDerivChart(symbol) {
                 return;
             }
 
+            const symbol = pending.get(response.req_id);
+
+            if (!symbol) {
+                return;
+            }
+
+            pending.delete(response.req_id);
+
             if (response.error) {
-                finish(
-                    reject,
-                    new Error(response.error.message || "Deriv rejected the chart request.")
-                );
-                return;
-            }
-
-            if (response.msg_type !== "candles") {
-                return;
-            }
-
-            if (!Array.isArray(response.candles)) {
-                finish(reject, new Error("Deriv did not return candle data."));
-                return;
-            }
-
-            const candles = response.candles.flatMap((candle) => {
-                const epoch = Number(candle.epoch);
-                const values = [
-                    Number(candle.open),
-                    Number(candle.high),
-                    Number(candle.low),
-                    Number(candle.close),
-                ];
-
-                if (
-                    !Number.isFinite(epoch)
-                    || Math.abs(epoch) > 8.64e12
-                    || values.some((value) => !Number.isFinite(value))
-                ) {
-                    return [];
+                results.set(symbol, {
+                    error: response.error.message || "Deriv rejected the chart request.",
+                });
+            } else if (response.msg_type !== "candles") {
+                results.set(symbol, {
+                    error: "Deriv returned an unexpected chart response.",
+                });
+            } else {
+                try {
+                    results.set(symbol, {
+                        chart: chartFromDerivCandles(response.candles),
+                    });
+                } catch (error) {
+                    results.set(symbol, { error: error.message });
                 }
-
-                return [{
-                    time: new Date(epoch * 1000).toISOString(),
-                    open: values[0],
-                    high: values[1],
-                    low: values[2],
-                    close: values[3],
-                }];
-            });
-
-            if (candles.length < 60) {
-                finish(
-                    reject,
-                    new Error("Deriv returned fewer than 60 M15 candles.")
-                );
-                return;
             }
 
-            const closes = candles.map((candle) => candle.close);
-            const ema20 = exponentialMovingAverage(closes, 20);
-            const ema50 = exponentialMovingAverage(closes, 50);
-            const chart = candles.slice(-60).map((candle, index) => {
-                const valueIndex = candles.length - 60 + index;
-
-                return {
-                    ...candle,
-                    ema20: ema20[valueIndex],
-                    ema50: ema50[valueIndex],
-                };
-            });
-
-            finish(resolve, chart);
+            if (pending.size === 0 && results.size === requestedSymbols.length) {
+                finish(resolve, results);
+            }
         });
 
         socket.addEventListener("error", () => {
@@ -511,15 +526,89 @@ async function fetchDerivChart(symbol) {
             }
         });
     });
+}
+
+async function fetchDerivChart(symbol) {
+    const cached = derivChartCache.get(symbol);
+
+    if (cached && Date.now() - cached.fetchedAt < DERIV_CHART_CACHE_MS) {
+        return cached.chart;
+    }
+
+    const pending = pendingDerivCharts.get(symbol);
+
+    if (pending) {
+        return pending;
+    }
+
+    const request = fetchDerivCharts([symbol]).then((results) => {
+        const result = results.get(symbol);
+
+        if (!result || result.error) {
+            throw new Error(
+                result ? result.error : "Deriv did not return this chart."
+            );
+        }
+
+        derivChartCache.set(symbol, { chart: result.chart, fetchedAt: Date.now() });
+        return result.chart;
+    });
 
     pendingDerivCharts.set(symbol, request);
 
     try {
-        const chart = await request;
-        derivChartCache.set(symbol, { chart, fetchedAt: Date.now() });
-        return chart;
+        return await request;
     } finally {
         pendingDerivCharts.delete(symbol);
+    }
+}
+
+async function loadSyntheticCharts() {
+    if (syntheticChartsLoading) {
+        return;
+    }
+
+    syntheticChartsLoading = true;
+    const cards = document.querySelectorAll(".synthetic-chart-card");
+
+    cards.forEach((card) => {
+        const status = card.querySelector(".chart-status");
+        status.textContent = "Loading live chart...";
+        status.classList.remove("error");
+    });
+
+    try {
+        const results = await fetchDerivCharts(Object.keys(DERIV_SYMBOLS));
+        const updatedAt = Date.now();
+
+        cards.forEach((card) => {
+            const symbol = card.dataset.symbol;
+            const status = card.querySelector(".chart-status");
+            const result = results.get(symbol);
+
+            if (!result || result.error) {
+                status.textContent = result
+                    ? result.error
+                    : "Deriv did not return this chart.";
+                status.classList.add("error");
+                return;
+            }
+
+            derivChartCache.set(symbol, {
+                chart: result.chart,
+                fetchedAt: updatedAt,
+            });
+            drawChart(result.chart, card.querySelector("canvas"));
+            status.textContent = `Updated ${new Date(updatedAt).toLocaleTimeString()}`;
+        });
+    } catch (error) {
+        cards.forEach((card) => {
+            const status = card.querySelector(".chart-status");
+            status.textContent = error.message;
+            status.classList.add("error");
+        });
+    } finally {
+        syntheticChartsLoading = false;
     }
 }
 
@@ -618,5 +707,7 @@ chartSymbol.addEventListener("change", (event) => loadChart(event.target.value))
 
 updateNotificationStatus();
 loadOverview();
+loadSyntheticCharts();
 setInterval(loadOverview, 60000);
+setInterval(loadSyntheticCharts, 60000);
 setInterval(() => loadChart(selectedSymbol), 5000);

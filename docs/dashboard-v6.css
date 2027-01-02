@@ -167,6 +167,12 @@ button {
     gap: 16px;
 }
 
+.synthetic-chart-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+}
+
 .card {
     border: 1px solid var(--border);
     border-radius: 16px;
@@ -237,6 +243,31 @@ dd {
     height: 360px;
     border-radius: 10px;
     background: #09111f;
+}
+
+.synthetic-chart-card {
+    min-width: 0;
+}
+
+.synthetic-chart-card .section-heading {
+    margin-bottom: 10px;
+}
+
+.synthetic-chart-card .section-heading h3 {
+    margin: 0;
+}
+
+.synthetic-chart-card canvas {
+    width: 100%;
+    height: 230px;
+    border-radius: 10px;
+    background: #09111f;
+}
+
+.chart-status {
+    color: var(--muted);
+    font-size: 0.78rem;
+    text-align: right;
 }
 
 .legend {
