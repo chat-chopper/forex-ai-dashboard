@@ -13,7 +13,6 @@ const analysisText = document.querySelector("#analysis-text");
 const analysisValues = document.querySelector("#analysis-values");
 
 const SNAPSHOT_BASE = "./data";
-const DERIV_APP_ID = 1089;
 const DERIV_SYMBOLS = {
     "Boom 100 Index": "BOOM100",
     "Crash 100 Index": "CRASH100",
@@ -391,7 +390,7 @@ async function fetchDerivChart(symbol) {
 
     const request = new Promise((resolve, reject) => {
         const socket = new WebSocket(
-            `wss://ws.derivws.com/websockets/v3?app_id=${DERIV_APP_ID}`
+            "wss://api.derivws.com/trading/v1/options/ws/public"
         );
         let settled = false;
         const timeout = setTimeout(() => {
