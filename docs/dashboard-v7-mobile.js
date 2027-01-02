@@ -8,6 +8,7 @@ const notificationStatus = document.querySelector("#notification-status");
 const notificationToast = document.querySelector("#notification-toast");
 const chartSymbol = document.querySelector("#chart-symbol");
 const chartTitle = document.querySelector("#chart-title");
+const marketWatchBody = document.querySelector("#market-watch-body");
 const analysisHeading = document.querySelector("#analysis-heading");
 const analysisText = document.querySelector("#analysis-text");
 const analysisValues = document.querySelector("#analysis-values");
@@ -183,6 +184,46 @@ function notifyEntries(signals) {
     if (changed) {
         saveNotificationKeys(keys);
     }
+}
+
+function renderMarketWatch(signals) {
+    if (signals.length === 0) {
+        marketWatchBody.innerHTML =
+            '<tr><td colspan="6" class="loading">Loading market data...</td></tr>';
+        return;
+    }
+
+    marketWatchBody.innerHTML = signals.map((item) => {
+        const source = DERIV_SYMBOLS[item.symbol] ? "Deriv M15" : "Static snapshot";
+
+        if (item.error) {
+            return `
+                <tr>
+                    <th scope="row">${escapeHtml(item.symbol)}</th>
+                    <td class="error">${escapeHtml(item.error)}</td>
+                    <td>—</td>
+                    <td>Unavailable</td>
+                    <td>${source}</td>
+                    <td>Unavailable</td>
+                </tr>
+            `;
+        }
+
+        const candleTime = item.candle_time
+            ? item.candle_time.replace("T", " ").replace("+00:00", " UTC")
+            : "Unavailable";
+
+        return `
+            <tr>
+                <th scope="row">${escapeHtml(item.symbol)}</th>
+                <td class="market-watch-price">${formatNumber(item.close, 5)}</td>
+                <td><span class="signal ${signalClass(item.signal)}">${escapeHtml(item.signal)}</span></td>
+                <td>${escapeHtml(item.signal_status || "Unavailable")}</td>
+                <td>${source}</td>
+                <td>${escapeHtml(candleTime)}</td>
+            </tr>
+        `;
+    }).join("");
 }
 
 function renderSignals(signals) {
@@ -681,7 +722,7 @@ async function fetchDerivChart(symbol) {
     const cached = derivChartCache.get(symbol);
 
     if (cached && Date.now() - cached.fetchedAt < DERIV_CHART_CACHE_MS) {
-        return cached.chart;
+        return cached;
     }
 
     const pending = pendingDerivCharts.get(symbol);
@@ -760,6 +801,7 @@ async function loadSyntheticCharts() {
         });
         syntheticSignals = nextSignals;
         renderSignals([...overviewSignals, ...syntheticSignals]);
+        renderMarketWatch([...overviewSignals, ...syntheticSignals]);
     } catch (error) {
         syntheticSignals = Array.from(cards, (card) => ({
             symbol: card.dataset.symbol,
@@ -771,6 +813,7 @@ async function loadSyntheticCharts() {
             status.classList.add("error");
         });
         renderSignals([...overviewSignals, ...syntheticSignals]);
+        renderMarketWatch([...overviewSignals, ...syntheticSignals]);
     } finally {
         syntheticChartsLoading = false;
     }
@@ -860,6 +903,7 @@ async function loadOverview() {
 
         overviewSignals = data.signals.filter((item) => !DERIV_SYMBOLS[item.symbol]);
         renderSignals([...overviewSignals, ...syntheticSignals]);
+        renderMarketWatch([...overviewSignals, ...syntheticSignals]);
         renderMetrics(data);
         notifyEntries(overviewSignals);
         statusText.textContent = `Updated ${new Date(data.generated_at).toLocaleTimeString()}`;
@@ -867,6 +911,7 @@ async function loadOverview() {
         await loadChart(selectedSymbol);
     } catch (error) {
         signalGrid.innerHTML = `<div class="card error">${escapeHtml(error.message)}</div>`;
+        renderMarketWatch([...overviewSignals, ...syntheticSignals]);
         statusText.textContent = "Connection error";
     }
 }
