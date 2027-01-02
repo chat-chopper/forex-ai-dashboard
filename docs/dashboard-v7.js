@@ -8,8 +8,6 @@ const notificationStatus = document.querySelector("#notification-status");
 const notificationToast = document.querySelector("#notification-toast");
 const chartSymbol = document.querySelector("#chart-symbol");
 const chartTitle = document.querySelector("#chart-title");
-const marketWatchList = document.querySelector("#market-watch-list");
-const marketWatchUpdated = document.querySelector("#market-watch-updated");
 const analysisHeading = document.querySelector("#analysis-heading");
 const analysisText = document.querySelector("#analysis-text");
 const analysisValues = document.querySelector("#analysis-values");
@@ -29,25 +27,15 @@ const DERIV_SYMBOLS = {
     "Volatility 75 (1s) Index": "1HZ75V",
     "Volatility 100 (1s) Index": "1HZ100V",
 };
-const SYNTHETIC_SYMBOLS = new Set([
-    "Boom 100 Index",
-    "Crash 100 Index",
-    "Boom 500 Index",
-    "Crash 500 Index",
-    "Volatility 75 Index",
-    "Volatility 100 Index",
-    "Volatility 75 (1s) Index",
-    "Volatility 100 (1s) Index",
-]);
 const LIVE_MIN_ACCURACY = 90;
 const DERIV_CHART_CACHE_MS = 60_000;
+const M15_CANDLE_SECONDS = 900;
 
 let selectedSymbol = "XAUUSD";
 let toastTimer = null;
 let liveMarketsLoading = false;
 let liveSignals = [];
 let backtestMetrics = {};
-let liveMarketsUpdatedAt = null;
 let livePriceSocket = null;
 let livePriceRetryTimer = null;
 let nextLivePriceRequestId = 1;
@@ -70,6 +58,19 @@ function formatNumber(value, places = 2) {
         return "N/A";
     }
     return Number(value).toFixed(places);
+}
+
+function updateCandleCountdowns() {
+    const currentSecond = Math.floor(Date.now() / 1000);
+    const secondsRemaining = M15_CANDLE_SECONDS
+        - currentSecond % M15_CANDLE_SECONDS;
+    const minutes = String(Math.floor(secondsRemaining / 60)).padStart(2, "0");
+    const seconds = String(secondsRemaining % 60).padStart(2, "0");
+    const label = `M15 closes in ${minutes}:${seconds}`;
+
+    document.querySelectorAll("[data-candle-countdown]").forEach((clock) => {
+        clock.textContent = label;
+    });
 }
 
 async function readJsonResponse(response) {
@@ -208,52 +209,6 @@ function notifyEntries(signals) {
     if (changed) {
         saveNotificationKeys(keys);
     }
-}
-
-function renderMarketWatch(signals) {
-    const hasMarketData = signals.some((item) => !item.error);
-    marketWatchUpdated.textContent = !liveMarketsUpdatedAt
-        ? "Waiting for live prices..."
-        : hasMarketData
-            ? `M15 candles updated ${new Date(liveMarketsUpdatedAt).toLocaleTimeString()} · connecting live prices`
-            : "M15 candle feed unavailable · reconnecting...";
-    marketWatchList.innerHTML = signals.map((item) => {
-        if (item.error) {
-            return `
-                <button class="market-watch-row" type="button" disabled data-symbol="${escapeHtml(item.symbol)}">
-                    <span class="market-watch-name">
-                        <strong>${escapeHtml(item.symbol)}</strong>
-                        <small class="market-watch-error">${escapeHtml(item.error)}</small>
-                    </span>
-                    <span class="market-watch-price">N/A</span>
-                </button>
-            `;
-        }
-
-        const status = item.signal === "WAIT" ? "" : `
-            <small class="market-watch-status" data-role="signal-status">${escapeHtml(item.signal_status)}</small>
-        `;
-
-        return `
-            <button
-                class="market-watch-row"
-                type="button"
-                data-symbol="${escapeHtml(item.symbol)}"
-                aria-label="Show ${escapeHtml(item.symbol)} in Chart View"
-            >
-                <span class="market-watch-name">
-                    <strong>${escapeHtml(item.symbol)}</strong>
-                    <small>${SYNTHETIC_SYMBOLS.has(item.symbol) ? "Synthetic" : "FX/Metal"} · Deriv</small>
-                </span>
-                <span class="market-watch-quote">
-                    <strong class="market-watch-price">${formatNumber(item.last_price, 5)}</strong>
-                    <span class="signal ${signalClass(item.signal)}">${escapeHtml(item.signal)}</span>
-                    <small class="market-watch-status" data-role="market-status">${escapeHtml(item.market_status || "Connecting...")}</small>
-                    ${status}
-                </span>
-            </button>
-        `;
-    }).join("");
 }
 
 function renderSignals(signals) {
@@ -765,24 +720,6 @@ async function fetchDerivCharts(symbols) {
     });
 }
 
-function updateMarketWatchRow(symbol, market) {
-    const row = Array.from(
-        marketWatchList.querySelectorAll(".market-watch-row")
-    ).find((item) => item.dataset.symbol === symbol);
-
-    if (!row) {
-        return;
-    }
-
-    row.querySelector(".market-watch-price").textContent =
-        formatNumber(market.last_price, 5);
-    const marketStatus = row.querySelector('[data-role="market-status"]');
-
-    if (marketStatus) {
-        marketStatus.textContent = market.market_status;
-    }
-}
-
 function updateLiveQuote(symbol, tick) {
     const quote = Number(tick.quote);
     const epoch = Number(tick.epoch);
@@ -801,8 +738,6 @@ function updateLiveQuote(symbol, tick) {
     const updatedAt = new Date(epoch * 1000);
     market.last_price = quote;
     market.market_status = `LIVE · ${updatedAt.toLocaleTimeString()}`;
-    marketWatchUpdated.textContent =
-        "Streaming live prices · M15 charts refresh every minute";
 
     if (market.signal_code === 1) {
         market.stop = quote - market.atr * 1.5;
@@ -841,8 +776,6 @@ function updateLiveQuote(symbol, tick) {
         }
     }
 
-    updateMarketWatchRow(symbol, market);
-
     if (symbol === selectedSymbol) {
         if (liveCandle) {
             drawChart(chartData.chart);
@@ -863,7 +796,6 @@ function updateLiveMarketStatus(symbol, status) {
     }
 
     market.market_status = status;
-    updateMarketWatchRow(symbol, market);
 }
 
 function subscribeToLivePrice(symbol) {
@@ -911,7 +843,6 @@ function connectLivePrices() {
     livePriceRequests.clear();
 
     socket.addEventListener("open", () => {
-        marketWatchUpdated.textContent = "Connecting to live price streams...";
         Object.keys(DERIV_SYMBOLS).forEach(subscribeToLivePrice);
     });
 
@@ -962,7 +893,6 @@ function connectLivePrices() {
     });
 
     socket.addEventListener("error", () => {
-        marketWatchUpdated.textContent = "Live price feed disconnected; reconnecting...";
         socket.close();
     });
 
@@ -1047,7 +977,6 @@ async function loadLiveMarkets() {
     try {
         const results = await fetchDerivCharts(Object.keys(DERIV_SYMBOLS));
         const updatedAt = Date.now();
-        liveMarketsUpdatedAt = updatedAt;
         liveSignals = Object.keys(DERIV_SYMBOLS).map((symbol) => {
             const result = results.get(symbol);
 
@@ -1085,7 +1014,6 @@ async function loadLiveMarkets() {
             status.textContent = `Updated ${new Date(updatedAt).toLocaleTimeString()}`;
         });
         renderSignals(liveSignals);
-        renderMarketWatch(liveSignals);
         notifyEntries(liveSignals);
         statusText.textContent = `Live markets updated ${new Date(updatedAt).toLocaleTimeString()}`;
         statusDot.classList.add("online");
@@ -1094,7 +1022,6 @@ async function loadLiveMarkets() {
             await loadChart(selectedSymbol);
         }
     } catch (error) {
-        liveMarketsUpdatedAt = Date.now();
         liveSignals = Object.keys(DERIV_SYMBOLS).map((symbol) => ({
             symbol,
             error: error.message,
@@ -1105,7 +1032,6 @@ async function loadLiveMarkets() {
             status.classList.add("error");
         });
         renderSignals(liveSignals);
-        renderMarketWatch(liveSignals);
         statusText.textContent = "Live market connection error";
         statusDot.classList.remove("online");
     } finally {
@@ -1183,20 +1109,6 @@ async function refreshDashboard() {
 refreshButton.addEventListener("click", refreshDashboard);
 notificationButton.addEventListener("click", enableNotifications);
 chartSymbol.addEventListener("change", (event) => loadChart(event.target.value));
-marketWatchList.addEventListener("click", (event) => {
-    const row = event.target.closest("button[data-symbol]");
-
-    if (!row) {
-        return;
-    }
-
-    chartSymbol.value = row.dataset.symbol;
-    loadChart(row.dataset.symbol);
-    document.querySelector(".dashboard-grid").scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-    });
-});
 
 async function initializeDashboard() {
     updateNotificationStatus();
@@ -1205,5 +1117,7 @@ async function initializeDashboard() {
 }
 
 initializeDashboard();
+updateCandleCountdowns();
+setInterval(updateCandleCountdowns, 1000);
 setInterval(loadOverview, 60000);
 setInterval(loadLiveMarkets, 60000);

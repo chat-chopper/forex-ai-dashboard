@@ -141,6 +141,32 @@ section {
     align-items: center;
 }
 
+.chart-header-tools {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.chart-card-meta {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+    min-width: 0;
+}
+
+.candle-countdown {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 9px;
+    background: rgba(7, 11, 20, 0.6);
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
 button,
 select {
     border: 1px solid var(--border);
@@ -171,101 +197,6 @@ button {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: 16px;
-}
-
-.market-overview-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
-    align-items: start;
-    gap: 16px;
-}
-
-.market-watch-panel {
-    position: sticky;
-    top: 16px;
-    padding: 18px;
-}
-
-.market-watch-panel .section-heading {
-    margin-bottom: 10px;
-}
-
-.market-watch-updated {
-    margin: 0 0 10px;
-    color: var(--muted);
-    font-size: 0.76rem;
-}
-
-.market-watch-list {
-    max-height: 660px;
-    overflow-y: auto;
-}
-
-.market-watch-row {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 0;
-    border: 0;
-    border-bottom: 1px solid var(--border);
-    border-radius: 0;
-    background: transparent;
-    text-align: left;
-}
-
-.market-watch-row:hover {
-    background: rgba(255, 255, 255, 0.04);
-}
-
-.market-watch-row:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-}
-
-.market-watch-row:last-child {
-    border-bottom: 0;
-}
-
-.market-watch-name {
-    display: grid;
-    min-width: 0;
-    gap: 4px;
-}
-
-.market-watch-name strong {
-    font-size: 0.86rem;
-    overflow-wrap: anywhere;
-}
-
-.market-watch-name small,
-.market-watch-status {
-    color: var(--muted);
-    font-size: 0.7rem;
-}
-
-.market-watch-quote {
-    display: grid;
-    min-width: 94px;
-    justify-items: end;
-    gap: 4px;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-
-.market-watch-price {
-    font-size: 0.88rem;
-    font-weight: 700;
-}
-
-.market-watch-row .signal {
-    padding: 3px 7px;
-    font-size: 0.64rem;
-}
-
-.market-watch-error {
-    color: var(--sell);
 }
 
 .card {
@@ -470,16 +401,13 @@ dd {
         align-items: flex-start;
     }
 
-    .market-overview-grid {
-        grid-template-columns: minmax(0, 1fr);
+    .chart-card .section-heading {
+        flex-wrap: wrap;
     }
 
-    .market-watch-panel {
-        position: static;
-    }
-
-    .market-watch-list {
-        max-height: 420px;
+    .chart-header-tools {
+        flex-wrap: wrap;
+        justify-content: flex-start;
     }
 
     .signal-grid,

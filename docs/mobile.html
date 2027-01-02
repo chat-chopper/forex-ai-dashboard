@@ -12,7 +12,7 @@
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://chat-chopper.github.io/forex-ai-dashboard/">
     <meta name="twitter:card" content="summary">
-    <link rel="stylesheet" href="./dashboard-v6.css?v=20270102-live-market-watch">
+    <link rel="stylesheet" href="./dashboard-v6.css?v=20270102-chart-candle-countdown">
 </head>
 <body>
     <header>
@@ -34,32 +34,17 @@
     </header>
 
     <main>
-        <section class="market-overview-grid">
-            <div class="signal-market-panel">
-                <div class="section-heading">
-                    <div>
-                        <p class="eyebrow">CURRENT MARKET</p>
-                        <h2>V9 Signals</h2>
-                    </div>
-                    <button id="refresh-button" type="button">Refresh now</button>
+        <section>
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">CURRENT MARKET</p>
+                    <h2>V9 Signals</h2>
                 </div>
-                <div id="signal-grid" class="signal-grid">
-                    <div class="card loading">Loading live signals...</div>
-                </div>
+                <button id="refresh-button" type="button">Refresh now</button>
             </div>
-
-            <aside class="card market-watch-panel" aria-labelledby="market-watch-heading">
-                <div class="section-heading compact">
-                    <div>
-                        <p class="eyebrow">LIVE PRICES</p>
-                        <h2 id="market-watch-heading">Market Watch</h2>
-                    </div>
-                </div>
-                <p id="market-watch-updated" class="market-watch-updated">Connecting to live markets...</p>
-                <div id="market-watch-list" class="market-watch-list">
-                    <p class="loading">Loading market data...</p>
-                </div>
-            </aside>
+            <div id="signal-grid" class="signal-grid">
+                <div class="card loading">Loading live signals...</div>
+            </div>
         </section>
 
         <section class="dashboard-grid">
@@ -69,20 +54,23 @@
                         <p class="eyebrow">CHART VIEW</p>
                         <h2 id="chart-title">XAUUSD M15</h2>
                     </div>
-                    <select id="chart-symbol" aria-label="Chart symbol">
-                        <option>XAUUSD</option>
-                        <option>USDJPY</option>
-                        <option>EURUSD</option>
-                        <option>GBPUSD</option>
-                        <option>Boom 100 Index</option>
-                        <option>Crash 100 Index</option>
-                        <option>Boom 500 Index</option>
-                        <option>Crash 500 Index</option>
-                        <option>Volatility 75 Index</option>
-                        <option>Volatility 100 Index</option>
-                        <option>Volatility 75 (1s) Index</option>
-                        <option>Volatility 100 (1s) Index</option>
-                    </select>
+                    <div class="chart-header-tools">
+                        <span class="candle-countdown" data-candle-countdown role="timer">M15 closes in --:--</span>
+                        <select id="chart-symbol" aria-label="Chart symbol">
+                            <option>XAUUSD</option>
+                            <option>USDJPY</option>
+                            <option>EURUSD</option>
+                            <option>GBPUSD</option>
+                            <option>Boom 100 Index</option>
+                            <option>Crash 100 Index</option>
+                            <option>Boom 500 Index</option>
+                            <option>Crash 500 Index</option>
+                            <option>Volatility 75 Index</option>
+                            <option>Volatility 100 Index</option>
+                            <option>Volatility 75 (1s) Index</option>
+                            <option>Volatility 100 (1s) Index</option>
+                        </select>
+                    </div>
                 </div>
                 <canvas id="price-chart" width="900" height="360"></canvas>
                 <div class="legend">
@@ -111,56 +99,80 @@
                 <article class="card synthetic-chart-card" data-symbol="Boom 100 Index">
                     <div class="section-heading compact">
                         <h3>Boom 100 Index</h3>
-                        <span class="chart-status" role="status">Loading live chart...</span>
+                        <div class="chart-card-meta">
+                            <span class="candle-countdown" data-candle-countdown role="timer">M15 closes in --:--</span>
+                            <span class="chart-status" role="status">Loading live chart...</span>
+                        </div>
                     </div>
                     <canvas id="synthetic-chart-boom-100" width="900" height="260" aria-label="Boom 100 Index M15 chart"></canvas>
                 </article>
                 <article class="card synthetic-chart-card" data-symbol="Crash 100 Index">
                     <div class="section-heading compact">
                         <h3>Crash 100 Index</h3>
-                        <span class="chart-status" role="status">Loading live chart...</span>
+                        <div class="chart-card-meta">
+                            <span class="candle-countdown" data-candle-countdown role="timer">M15 closes in --:--</span>
+                            <span class="chart-status" role="status">Loading live chart...</span>
+                        </div>
                     </div>
                     <canvas id="synthetic-chart-crash-100" width="900" height="260" aria-label="Crash 100 Index M15 chart"></canvas>
                 </article>
                 <article class="card synthetic-chart-card" data-symbol="Boom 500 Index">
                     <div class="section-heading compact">
                         <h3>Boom 500 Index</h3>
-                        <span class="chart-status" role="status">Loading live chart...</span>
+                        <div class="chart-card-meta">
+                            <span class="candle-countdown" data-candle-countdown role="timer">M15 closes in --:--</span>
+                            <span class="chart-status" role="status">Loading live chart...</span>
+                        </div>
                     </div>
                     <canvas id="synthetic-chart-boom-500" width="900" height="260" aria-label="Boom 500 Index M15 chart"></canvas>
                 </article>
                 <article class="card synthetic-chart-card" data-symbol="Crash 500 Index">
                     <div class="section-heading compact">
                         <h3>Crash 500 Index</h3>
-                        <span class="chart-status" role="status">Loading live chart...</span>
+                        <div class="chart-card-meta">
+                            <span class="candle-countdown" data-candle-countdown role="timer">M15 closes in --:--</span>
+                            <span class="chart-status" role="status">Loading live chart...</span>
+                        </div>
                     </div>
                     <canvas id="synthetic-chart-crash-500" width="900" height="260" aria-label="Crash 500 Index M15 chart"></canvas>
                 </article>
                 <article class="card synthetic-chart-card" data-symbol="Volatility 75 Index">
                     <div class="section-heading compact">
                         <h3>Volatility 75 Index</h3>
-                        <span class="chart-status" role="status">Loading live chart...</span>
+                        <div class="chart-card-meta">
+                            <span class="candle-countdown" data-candle-countdown role="timer">M15 closes in --:--</span>
+                            <span class="chart-status" role="status">Loading live chart...</span>
+                        </div>
                     </div>
                     <canvas id="synthetic-chart-volatility-75" width="900" height="260" aria-label="Volatility 75 Index M15 chart"></canvas>
                 </article>
                 <article class="card synthetic-chart-card" data-symbol="Volatility 100 Index">
                     <div class="section-heading compact">
                         <h3>Volatility 100 Index</h3>
-                        <span class="chart-status" role="status">Loading live chart...</span>
+                        <div class="chart-card-meta">
+                            <span class="candle-countdown" data-candle-countdown role="timer">M15 closes in --:--</span>
+                            <span class="chart-status" role="status">Loading live chart...</span>
+                        </div>
                     </div>
                     <canvas id="synthetic-chart-volatility-100" width="900" height="260" aria-label="Volatility 100 Index M15 chart"></canvas>
                 </article>
                 <article class="card synthetic-chart-card" data-symbol="Volatility 75 (1s) Index">
                     <div class="section-heading compact">
                         <h3>Volatility 75 (1s) Index</h3>
-                        <span class="chart-status" role="status">Loading live chart...</span>
+                        <div class="chart-card-meta">
+                            <span class="candle-countdown" data-candle-countdown role="timer">M15 closes in --:--</span>
+                            <span class="chart-status" role="status">Loading live chart...</span>
+                        </div>
                     </div>
                     <canvas id="synthetic-chart-volatility-75-1s" width="900" height="260" aria-label="Volatility 75 (1s) Index M15 chart"></canvas>
                 </article>
                 <article class="card synthetic-chart-card" data-symbol="Volatility 100 (1s) Index">
                     <div class="section-heading compact">
                         <h3>Volatility 100 (1s) Index</h3>
-                        <span class="chart-status" role="status">Loading live chart...</span>
+                        <div class="chart-card-meta">
+                            <span class="candle-countdown" data-candle-countdown role="timer">M15 closes in --:--</span>
+                            <span class="chart-status" role="status">Loading live chart...</span>
+                        </div>
                     </div>
                     <canvas id="synthetic-chart-volatility-100-1s" width="900" height="260" aria-label="Volatility 100 (1s) Index M15 chart"></canvas>
                 </article>
@@ -180,7 +192,7 @@
         </section>
 
         <p class="notice">
-            Educational dashboard only. Market Watch uses Deriv live prices; charts use Deriv M15 candles refreshed every minute, subject to market hours.
+            Educational dashboard only. Charts use live Deriv M15 candles, refreshed every minute; candle countdowns follow UTC-aligned 15-minute intervals.
             Signals are historical-model outputs and not financial advice.
             Only signals that pass the internal 90% confidence gate are approved.
             Historical accuracy is not a guarantee.
@@ -190,6 +202,6 @@
     </main>
 
     <div id="notification-toast" class="toast" role="status" aria-live="polite"></div>
-    <script src="./dashboard-v7-mobile.js?v=20270102-live-market-watch"></script>
+    <script src="./dashboard-v7-mobile.js?v=20270102-chart-candle-countdown"></script>
 </body>
 </html>
