@@ -61,6 +61,12 @@
                         <option>GBPUSD</option>
                         <option>Boom 100 Index</option>
                         <option>Crash 100 Index</option>
+                        <option>Boom 500 Index</option>
+                        <option>Crash 500 Index</option>
+                        <option>Volatility 75 Index</option>
+                        <option>Volatility 100 Index</option>
+                        <option>Volatility 75 (1s) Index</option>
+                        <option>Volatility 100 (1s) Index</option>
                     </select>
                 </div>
                 <canvas id="price-chart" width="900" height="360"></canvas>
@@ -92,7 +98,7 @@
         </section>
 
         <p class="notice">
-            Educational dashboard only. Data is refreshed by scheduled GitHub Actions snapshots every 15 minutes.
+            Educational dashboard only. Forex data is refreshed by scheduled GitHub Actions snapshots every 15 minutes; synthetic-index charts use Deriv M15 data refreshed every minute.
             Signals are historical-model outputs and not financial advice.
             Only signals that pass the internal 90% confidence gate are approved.
             Historical accuracy is not a guarantee.
@@ -102,6 +108,6 @@
     </main>
 
     <div id="notification-toast" class="toast" role="status" aria-live="polite"></div>
-    <script src="./dashboard-v7.js?v=20261225-static"></script>
+    <script src="./dashboard-v7.js?v=20270102-live-charts"></script>
 </body>
 </html>
